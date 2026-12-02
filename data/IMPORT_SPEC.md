@@ -23,7 +23,7 @@ uv run csv_to_google_sheet.py --csv out/deputes.csv --sheet <id ou URL> --tab D�
 
 ## Format
 
-**Les 12 premières colonnes** sont les colonnes importées, dans cet ordre, aussi bien dans chaque CSV, dans chaque onglet source que dans l'onglet `Import`. C'est ce qui permet de copier-coller des lignes entières d'un onglet source vers `Import`.
+**Les 13 premières colonnes** sont les colonnes importées, dans cet ordre, aussi bien dans chaque CSV, dans chaque onglet source que dans l'onglet `Import`. C'est ce qui permet de copier-coller des lignes entières d'un onglet source vers `Import`.
 
 | Colonne | Requis | Contenu |
 |---|---|---|
@@ -34,13 +34,14 @@ uv run csv_to_google_sheet.py --csv out/deputes.csv --sheet <id ou URL> --tab D�
 | `shortDescription` | | Une phrase affichée sous le nom, 140 caractères maximum. |
 | `politicalGroup` | | Sigle du groupe (`SOC`). |
 | `district` | | `Gironde (4e circ.)`. |
+| `area` | | Zone que l'élu·e représente, au format `<pays>-<niveau>:<code>`. Député·e : `fr-circo:` + département tel que l'AN l'écrit + numéro de circo sur 2 chiffres (`fr-circo:33-04`, `fr-circo:2A-01`, `fr-circo:971-02`). Sert au filtre « Autour de moi ». Non affiché sur le site. |
 | `tags` | | Mots-clés séparés par `;`. |
 | `email` | au moins un canal | Une adresse. |
 | `twitter` | | Identifiant, sans `@` ni URL. |
 | `instagram` | | Identifiant, sans `@` ni URL. |
 | `phone` | | `+33 1 40 63 60 00`. |
 
-**À partir de la 13e colonne**, chaque source ajoute librement les colonnes qui aident à comprendre les lignes. Elles ne sont jamais importées.
+**À partir de la 14e colonne**, chaque source ajoute librement les colonnes qui aident à comprendre les lignes. Elles ne sont jamais importées.
 
 Toutes les valeurs sont du texte. Une cellule vide reste vide.
 
