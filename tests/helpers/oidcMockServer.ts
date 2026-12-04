@@ -8,6 +8,7 @@ mock.setUser({
   email_verified: true,
   name: 'Camille Martin',
   roles: ['access'],
+  organizations: ['amis-du-velo', 'quartiers-solidaires'],
   sid: 'e2e-sid',
 })
 

@@ -6,7 +6,7 @@ import { generateCookie, NotFound, parseCookies, type Payload } from 'payload'
 import type { Campaigner, CampaignerSession } from '@/payload-types'
 
 import { getCampaignerAuthConfig } from './campaignerAuthConfig'
-import { getOidcClient, hasClientRole } from './campaignerOidc'
+import { getOidcClient, hasClientRole, organizationAliases } from './campaignerOidc'
 import { getDrizzleDb } from './db'
 import { decryptSecret, encryptSecret } from './secretBox'
 
@@ -199,6 +199,11 @@ const refreshSession = async (
         : {}),
       ...(tokens.id_token ? { idToken: tokens.id_token } : {}),
     },
+  })
+  await payload.update({
+    collection: 'campaigners',
+    id: typeof session.campaigner === 'object' ? session.campaigner.id : session.campaigner,
+    data: { oidcOrganizations: organizationAliases(tokens.access_token) },
   })
   return true
 }

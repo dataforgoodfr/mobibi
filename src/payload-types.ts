@@ -601,6 +601,7 @@ export interface Campaigner {
    * Set on first OIDC login; the stable user id at the identity provider.
    */
   oidcSubject?: string | null;
+  oidcOrganizations?: string[];
   lastLoginAt?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -996,6 +997,7 @@ export interface CampaignersSelect<T extends boolean = true> {
   name?: T;
   oidcIssuer?: T;
   oidcSubject?: T;
+  oidcOrganizations?: T;
   lastLoginAt?: T;
   updatedAt?: T;
   createdAt?: T;

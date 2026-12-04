@@ -9,6 +9,7 @@ export type MockUser = {
   email_verified?: boolean
   name?: string
   roles?: string[]
+  organizations?: string[]
   sid?: string
 }
 
@@ -46,6 +47,7 @@ export const startOidcMock = async (port: number): Promise<OidcMock> => {
 
     if (isAccessToken) {
       payload.resource_access = { [CLIENT_ID]: { roles: user.roles ?? [] } }
+      if (user.organizations !== undefined) payload.organization = user.organizations
       return
     }
 

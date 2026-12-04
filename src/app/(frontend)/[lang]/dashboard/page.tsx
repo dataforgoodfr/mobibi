@@ -26,6 +26,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ lang
   }
 
   const identity = campaigner.name ? `${campaigner.name} (${campaigner.email})` : campaigner.email
+  const organizations = campaigner.oidcOrganizations ?? []
 
   return (
     <main className="mx-auto max-w-[var(--container-max)] px-6 py-[var(--section-y)]">
@@ -34,7 +35,18 @@ export default async function DashboardPage({ params }: { params: Promise<{ lang
           Tableau de bord
         </Display>
         <p className="font-semibold">Connecté·e en tant que {identity}</p>
-        <p>Votre compte n&apos;est rattaché à aucune organisation pour le moment.</p>
+        {organizations.length > 0 ? (
+          <div>
+            <p>Vos organisations :</p>
+            <ul aria-label="Vos organisations" className="list-disc pl-6">
+              {organizations.map((alias) => (
+                <li key={alias}>{alias}</li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p>Votre compte n&apos;est rattaché à aucune organisation pour le moment.</p>
+        )}
         <form method="post" action="/api/campaigners/session/logout">
           <Button type="submit" variant="outline">
             Se déconnecter du tableau de bord

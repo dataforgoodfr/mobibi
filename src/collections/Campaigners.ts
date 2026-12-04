@@ -98,6 +98,16 @@ export const Campaigners: CollectionConfig = {
       },
     },
     {
+      name: 'oidcOrganizations',
+      type: 'json',
+      typescriptSchema: [() => ({ type: 'array', items: { type: 'string' } })],
+      admin: {
+        readOnly: true,
+        description:
+          'Organization aliases from the identity provider, refreshed on every login and token refresh.',
+      },
+    },
+    {
       name: 'lastLoginAt',
       type: 'date',
       admin: { date: { pickerAppearance: 'dayAndTime' }, readOnly: true },

@@ -43,3 +43,17 @@ export const hasClientRole = (accessToken: string, clientId: string, role: strin
     return false
   }
 }
+
+export const organizationAliases = (accessToken: string): string[] => {
+  try {
+    const { organization } = decodeJwt(accessToken)
+    const aliases: unknown[] = Array.isArray(organization)
+      ? organization
+      : organization && typeof organization === 'object'
+        ? Object.keys(organization)
+        : []
+    return aliases.filter((alias): alias is string => typeof alias === 'string' && alias !== '')
+  } catch {
+    return []
+  }
+}

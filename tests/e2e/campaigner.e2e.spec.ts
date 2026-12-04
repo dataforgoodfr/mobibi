@@ -17,9 +17,11 @@ const campaignerLoginAndLogout = async (page: Page, baseURL: string) => {
   await page.goto('/fr/dashboard')
   await expect(page).toHaveURL('/fr/dashboard', { timeout: 30000 })
   await expect(page.getByText(signedInText)).toBeVisible({ timeout: 15000 })
-  await expect(
-    page.getByText("Votre compte n'est rattaché à aucune organisation pour le moment."),
-  ).toBeVisible()
+  const organizations = page.getByRole('list', { name: 'Vos organisations' })
+  await expect(organizations.getByRole('listitem')).toHaveText([
+    'amis-du-velo',
+    'quartiers-solidaires',
+  ])
 
   // The provider sends the browser to `/`, which next.config.ts redirects on to `/fr`.
   const landing = page.waitForRequest(new URL('/', baseURL).href)

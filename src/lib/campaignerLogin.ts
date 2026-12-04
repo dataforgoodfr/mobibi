@@ -3,7 +3,7 @@ import * as oidcClient from 'openid-client'
 import { ValidationError, type Payload } from 'payload'
 
 import { getCampaignerAuthConfig, type OidcConfig } from './campaignerAuthConfig'
-import { getOidcClient, hasClientRole } from './campaignerOidc'
+import { getOidcClient, hasClientRole, organizationAliases } from './campaignerOidc'
 import {
   campaignerCookie,
   campaignerSecretKey,
@@ -71,7 +71,7 @@ export const startLogin = async (
 
   const redirectUrl = oidcClient.buildAuthorizationUrl(client, {
     redirect_uri: oidc.redirectUri,
-    scope: 'openid email profile',
+    scope: 'openid email profile organization:*',
     state,
     nonce,
     code_challenge: await oidcClient.calculatePKCECodeChallenge(codeVerifier),
@@ -108,7 +108,13 @@ export const langOf = (returnTo: string | undefined): Locale => {
   return isLocale(segment) ? segment : 'fr'
 }
 
-type Identity = { issuer: string; subject: string; email: string; name: string | null }
+type Identity = {
+  issuer: string
+  subject: string
+  email: string
+  name: string | null
+  organizations: string[]
+}
 
 const findByIdentity = async (payload: Payload, { issuer, subject }: Identity) =>
   (
@@ -156,7 +162,12 @@ const updateCampaigner = async (
     await payload.update({
       collection: 'campaigners',
       id,
-      data: { email: identity.email, name: identity.name, lastLoginAt: new Date().toISOString() },
+      data: {
+        email: identity.email,
+        name: identity.name,
+        oidcOrganizations: identity.organizations,
+        lastLoginAt: new Date().toISOString(),
+      },
     })
     return id
   } catch (error) {
@@ -182,6 +193,7 @@ const upsertCampaigner = async (
         name: identity.name,
         oidcIssuer: identity.issuer,
         oidcSubject: identity.subject,
+        oidcOrganizations: identity.organizations,
         lastLoginAt: new Date().toISOString(),
       },
     })
@@ -263,6 +275,7 @@ export const completeLogin = async (
       subject: claims.sub,
       email,
       name: typeof claims.name === 'string' ? claims.name : null,
+      organizations: organizationAliases(tokens.access_token),
     })
     if (campaignerId === 'email-conflict') {
       return refuse(

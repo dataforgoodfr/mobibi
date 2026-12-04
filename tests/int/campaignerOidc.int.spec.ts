@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { campaignerEndpoints } from '@/endpoints/campaigners'
 import { backchannelLogout } from '@/lib/campaignerBackchannel'
 import { completeLogin, safeReturnTo, startLogin } from '@/lib/campaignerLogin'
-import { getOidcClient } from '@/lib/campaignerOidc'
+import { getOidcClient, organizationAliases } from '@/lib/campaignerOidc'
 import {
   CAMPAIGNER_SESSION_MAX_LIFETIME_SECONDS,
   createCampaignerSession,
@@ -245,6 +245,51 @@ describe('campaigner OIDC login', () => {
     expect(await findSession(expired.id)).toBeNull()
     expect(await findSession(live.id)).not.toBeNull()
     expect(await sessionsOf(campaigner.id)).toHaveLength(2)
+  })
+
+  describe('organizationAliases', () => {
+    const token = (claims: Record<string, unknown>) =>
+      `${btoa('{"alg":"none"}')}.${btoa(JSON.stringify(claims))}.`
+
+    it('reads the aliases', () => {
+      expect(organizationAliases(token({ organization: ['a', 'b'] }))).toEqual(['a', 'b'])
+    })
+
+    it('reads the aliases from the object form the mapper sends with attributes', () => {
+      expect(
+        organizationAliases(token({ organization: { a: { id: '1' }, b: { id: '2' } } })),
+      ).toEqual(['a', 'b'])
+    })
+
+    it.each([{}, { organization: 'a' }, { organization: null }])('returns [] for %j', (claims) => {
+      expect(organizationAliases(token(claims))).toEqual([])
+    })
+
+    it('drops non-string and empty entries', () => {
+      expect(organizationAliases(token({ organization: ['a', null, '', 3] }))).toEqual(['a'])
+    })
+
+    it('returns [] for a malformed token', () => {
+      expect(organizationAliases('x')).toEqual([])
+    })
+  })
+
+  it('stores the organizations on first login', async () => {
+    const { campaigner } = await signIn('orgs-first', {
+      organizations: ['amis-du-velo', 'quartiers-solidaires'],
+    })
+    expect(campaigner.oidcOrganizations).toEqual(['amis-du-velo', 'quartiers-solidaires'])
+  })
+
+  it('replaces the organizations on a later login', async () => {
+    await signIn('orgs-relogin', { organizations: ['amis-du-velo'] })
+    const { campaigner } = await signIn('orgs-relogin', { organizations: ['quartiers-solidaires'] })
+    expect(campaigner.oidcOrganizations).toEqual(['quartiers-solidaires'])
+  })
+
+  it('stores no organization without the claim', async () => {
+    const { campaigner } = await signIn('orgs-none')
+    expect(campaigner.oidcOrganizations ?? []).toEqual([])
   })
 
   it('creates a campaigner without a name claim', async () => {
@@ -525,6 +570,24 @@ describe('campaigner OIDC login', () => {
       expect(mock.refreshCount()).toBe(before + 1)
     })
 
+    it('replaces the organizations on refresh, emptying them when the claim is gone', async () => {
+      const { user, campaigner, session, headers } = await signIn('gc-orgs', {
+        organizations: ['amis-du-velo'],
+      })
+      expect(campaigner.oidcOrganizations).toEqual(['amis-du-velo'])
+      mock.setUser({ ...user, organizations: undefined })
+      await expireAccessToken(session.id)
+
+      await getCampaigner(payload, headers)
+
+      const after = await payload.findByID({
+        collection: 'campaigners',
+        id: campaigner.id,
+        depth: 0,
+      })
+      expect(after.oidcOrganizations ?? []).toEqual([])
+    })
+
     it('refreshes when accessTokenExpiresAt is null', async () => {
       const { campaigner, session, headers } = await signIn('gc-null-expiry')
       await expireAccessToken(session.id, null)
@@ -768,6 +831,9 @@ describe('campaigner OIDC login', () => {
       )(request('/oidc/authorize?returnTo=%2Ffr%2Fdashboard'))
       expect(response.status).toBe(302)
       expect(response.headers.get('location')).toMatch(new RegExp(`^${mock.issuer}/`))
+      expect(new URL(response.headers.get('location')!).searchParams.get('scope')).toBe(
+        'openid email profile organization:*',
+      )
       expect(response.headers.get('set-cookie')).toMatch(/^campaigner-oidc=[^;]+;/)
     })
 
