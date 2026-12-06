@@ -11,7 +11,7 @@ type Feature = {
 export type Area = { code: string; label: string }
 
 // shortcut: v1 only knows the législative circonscriptions, from a snapshot
-// that #6's `data/out/circos.geojson` replaces — swap the path, nothing else.
+// that #6's `data/out/circos.geojson` replaces — swap the path here and in `next.config.ts`'s `outputFileTracingIncludes`.
 const GEOJSON = path.join(process.cwd(), 'data/map_circo_full.geojson')
 
 let circos: Promise<Feature[]> | undefined

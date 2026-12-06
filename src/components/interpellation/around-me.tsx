@@ -24,6 +24,9 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
   const [picked, setPicked] = useState<Suggestion | null>(null)
   const lookup = useRef<AbortController | null>(null)
 
+  // A lookup finishing after the panel is gone would repopulate the list with an address the input no longer shows.
+  useEffect(() => () => lookup.current?.abort(), [])
+
   // Derived rather than cleared in the effect: stale suggestions just stop showing.
   const searching = query.trim().length >= 3 && picked?.label !== query
 
