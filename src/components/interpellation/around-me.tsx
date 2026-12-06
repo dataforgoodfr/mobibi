@@ -79,7 +79,7 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
   }
 
   return (
-    <div className="relative rounded-[var(--radius)] bg-ink p-4 text-white">
+    <div className="relative mb-5 rounded-[var(--radius)] bg-ink p-4 text-white">
       <label htmlFor="around-me-address" className="mb-3 block text-sm font-bold">
         Entrez votre adresse pour retrouver les élu·es qui vous représentent
       </label>
