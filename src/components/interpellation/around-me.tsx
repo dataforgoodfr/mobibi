@@ -123,7 +123,7 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
 
 export function AroundMeLoading() {
   return (
-    <p className="flex flex-col items-center gap-3 py-16 font-semibold text-ink-60">
+    <p role="status" className="flex flex-col items-center gap-3 py-16 font-semibold text-ink-60">
       <Loader2 aria-hidden className="animate-spin text-ink" />
       Recherche des élu·es associé·es à votre adresse…
     </p>

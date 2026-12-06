@@ -122,7 +122,7 @@ export function TargetList({
         around.status === 'loading' ? (
           <AroundMeLoading />
         ) : around.status === 'error' ? (
-          <p className="py-16 text-center font-semibold text-ink-60">
+          <p role="alert" className="py-16 text-center font-semibold text-ink-60">
             La recherche a échoué, réessaie dans un instant.
           </p>
         ) : null
