@@ -7,6 +7,7 @@ import { Display } from '@/components/brand/display'
 import {
   AroundMe,
   AroundMeLoading,
+  MUNICIPALITY_HINT,
   type AroundMeState,
 } from '@/components/interpellation/around-me'
 import { TargetCard } from '@/components/interpellation/target-card'
@@ -128,9 +129,11 @@ export function TargetList({
         ) : null
       ) : sorted.length === 0 ? (
         <p className="py-16 text-center font-semibold text-ink-60">
-          {sort === 'autour'
-            ? 'Aucun·e élu·e de cette campagne ne vous représente.'
-            : `Personne ne correspond à « ${query} ».`}
+          {sort !== 'autour'
+            ? `Personne ne correspond à « ${query} ».`
+            : around.status === 'done' && around.municipality
+              ? MUNICIPALITY_HINT // a commune's centre point often misses the right circonscription
+              : 'Aucun·e élu·e de cette campagne ne vous représente.'}
         </p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-[var(--gap)]">
