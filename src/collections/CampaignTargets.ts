@@ -109,6 +109,19 @@ export const CampaignTargets: CollectionConfig = {
       admin: { description: 'Département or constituency, e.g. « Loire-Atlantique ».' },
     },
     {
+      name: 'area',
+      type: 'text',
+      index: true,
+      validate: (value: string | null | undefined) =>
+        !value ||
+        /^[a-z]+-[a-z]+:[0-9A-Za-z-]+$/.test(value) ||
+        'Expected <country>-<level>:<code>',
+      admin: {
+        description:
+          'Area this person represents, « <country>-<level>:<code> », e.g. « fr-circo:38-01 ». Drives the « Autour de moi » filter.',
+      },
+    },
+    {
       name: 'tags',
       type: 'text',
       hasMany: true,

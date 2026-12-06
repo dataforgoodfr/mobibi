@@ -10,6 +10,7 @@ import { Media } from './collections/Media'
 import { Organizations } from './collections/Organizations'
 import { Interpellations } from './collections/Interpellations'
 import { Petitions } from './collections/Petitions'
+import { areasLookup } from './endpoints/areasLookup'
 import { CampaignTargets } from './collections/CampaignTargets'
 import { InterpellationSubmissions } from './collections/InterpellationSubmissions'
 import { PetitionSignatures } from './collections/PetitionSignatures'
@@ -38,6 +39,7 @@ export default buildConfig({
     },
   },
   email: emailAdapter,
+  endpoints: [areasLookup],
   collections: [
     Admins,
     Media,
