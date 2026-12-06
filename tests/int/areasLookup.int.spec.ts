@@ -2,6 +2,7 @@ import type { PayloadRequest } from 'payload'
 import { describe, expect, it } from 'vitest'
 
 import { areasLookup } from '@/endpoints/areasLookup'
+import { inside } from '@/lib/areas'
 
 const lookup = (query: string) =>
   areasLookup.handler({ url: `http://localhost/api/areas/lookup?${query}` } as PayloadRequest)
@@ -33,4 +34,21 @@ describe('GET /api/areas/lookup', () => {
       await expect(lookup(query)).rejects.toMatchObject({ status: 400 })
     },
   )
+})
+
+describe('inside', () => {
+  const square = (min: number, max: number) => [
+    [min, min],
+    [max, min],
+    [max, max],
+    [min, max],
+    [min, min],
+  ]
+  const donut = [square(0, 10), square(4, 6)]
+
+  it('counts the ring but not the hole', () => {
+    expect(inside(donut, 2, 2)).toBe(true)
+    expect(inside(donut, 5, 5)).toBe(false)
+    expect(inside(donut, 20, 5)).toBe(false)
+  })
 })

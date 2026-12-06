@@ -104,7 +104,10 @@ export function TargetList({
           value={[sort]}
           onValueChange={(values) => {
             const [next] = values
-            if (next && isSort(next)) setSort(next)
+            if (next && isSort(next)) {
+              setSort(next)
+              setAround({ status: 'idle' }) // the address input does not survive a tab switch
+            }
           }}
         >
           <ToggleGroupItem value="moins">Moins sollicité·es</ToggleGroupItem>

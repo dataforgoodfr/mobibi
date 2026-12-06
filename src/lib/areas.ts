@@ -16,10 +16,15 @@ const GEOJSON = path.join(process.cwd(), 'data/map_circo_full.geojson')
 
 let circos: Promise<Feature[]> | undefined
 const load = () =>
-  (circos ??= readFile(GEOJSON, 'utf8').then((raw) => JSON.parse(raw).features as Feature[]))
+  (circos ??= readFile(GEOJSON, 'utf8')
+    .then((raw) => JSON.parse(raw).features as Feature[])
+    .catch((error) => {
+      circos = undefined // a failed read must not stay cached until restart
+      throw error
+    }))
 
 /** Even-odd ray casting over every ring at once, so holes need no special case. */
-const inside = (rings: Ring[], lon: number, lat: number): boolean => {
+export const inside = (rings: Ring[], lon: number, lat: number): boolean => {
   let odd = false
   for (const ring of rings) {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

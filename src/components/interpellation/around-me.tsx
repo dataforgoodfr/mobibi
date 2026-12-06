@@ -1,7 +1,7 @@
 'use client'
 
 import { Loader2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export type AroundMeState =
   | { status: 'idle' }
@@ -22,6 +22,7 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [picked, setPicked] = useState<Suggestion | null>(null)
+  const lookup = useRef<AbortController | null>(null)
 
   // Derived rather than cleared in the effect: stale suggestions just stop showing.
   const searching = query.trim().length >= 3 && picked?.label !== query
@@ -59,13 +60,18 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
     setQuery(suggestion.label)
     setSuggestions([])
     onChange({ status: 'loading' })
+    lookup.current?.abort()
+    const controller = (lookup.current = new AbortController())
     try {
-      const res = await fetch(`/api/areas/lookup?lat=${suggestion.lat}&lon=${suggestion.lon}`)
+      const res = await fetch(`/api/areas/lookup?lat=${suggestion.lat}&lon=${suggestion.lon}`, {
+        signal: controller.signal,
+      })
       if (!res.ok) throw new Error(String(res.status))
       const { areas } = (await res.json()) as { areas: { code: string }[] }
       onChange({ status: 'done', areas: areas.map((a) => a.code) })
     } catch {
-      onChange({ status: 'error' })
+      // aborted = the citizen moved on; their newer input owns the state
+      if (!controller.signal.aborted) onChange({ status: 'error' })
     }
   }
 
@@ -82,6 +88,7 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
         onChange={(event) => {
           setQuery(event.target.value)
           setPicked(null)
+          lookup.current?.abort()
           onChange({ status: 'idle' })
         }}
         placeholder="Ex : rue de la république grenoble"

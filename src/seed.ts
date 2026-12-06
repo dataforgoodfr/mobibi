@@ -90,18 +90,72 @@ const TARGETS = [
     '@a_gacquerre',
     'a.gacquerre@exemple.fr',
   ],
-  ['Bruno', 'Vasseur', 'Député', 'RE', 'Gironde', '@b_vasseur', 'b.vasseur@exemple.fr'],
-  ['Camille', 'Roy', 'Députée', 'LR', 'Nord', '@camille_roy', 'c.roy@exemple.fr'],
+  [
+    'Bruno',
+    'Vasseur',
+    'Député',
+    'RE',
+    'Gironde',
+    '@b_vasseur',
+    'b.vasseur@exemple.fr',
+    'fr-circo:33-01',
+  ],
+  ['Camille', 'Roy', 'Députée', 'LR', 'Nord', '@camille_roy', 'c.roy@exemple.fr', 'fr-circo:59-01'],
   ['David', 'Lemoine', 'Sénateur', 'LR', 'Manche', '@d_lemoine', 'd.lemoine@exemple.fr'],
-  ['Émilie', 'Brun', 'Députée', 'HOR', 'Seine-Maritime', '@emilie_brun', 'e.brun@exemple.fr'],
-  ['Farid', 'Benali', 'Député', 'RDPI', 'Hérault', '@f_benali', 'f.benali@exemple.fr'],
+  [
+    'Émilie',
+    'Brun',
+    'Députée',
+    'HOR',
+    'Seine-Maritime',
+    '@emilie_brun',
+    'e.brun@exemple.fr',
+    'fr-circo:76-01',
+  ],
+  [
+    'Farid',
+    'Benali',
+    'Député',
+    'RDPI',
+    'Hérault',
+    '@f_benali',
+    'f.benali@exemple.fr',
+    'fr-circo:34-01',
+  ],
   ['Gaëlle', 'Marchand', 'Sénatrice', 'UC', 'Puy-de-Dôme', '@g_marchand', 'g.marchand@exemple.fr'],
-  ['Hugo', 'Petit', 'Député', 'RE', 'Moselle', '@hugo_petit', 'h.petit@exemple.fr'],
-  ['Inès', 'Caron', 'Députée', 'LR', 'Gers', '@ines_caron', 'i.caron@exemple.fr'],
+  [
+    'Hugo',
+    'Petit',
+    'Député',
+    'RE',
+    'Moselle',
+    '@hugo_petit',
+    'h.petit@exemple.fr',
+    'fr-circo:57-01',
+  ],
+  ['Inès', 'Caron', 'Députée', 'LR', 'Gers', '@ines_caron', 'i.caron@exemple.fr', 'fr-circo:32-01'],
   ['Julien', 'Faure', 'Sénateur', 'LR', 'Oise', '@j_faure', 'j.faure@exemple.fr'],
-  ['Karima', 'Dubois', 'Députée', 'RDPI', 'Hautes-Pyrénées', '@k_dubois', 'k.dubois@exemple.fr'],
+  [
+    'Karima',
+    'Dubois',
+    'Députée',
+    'RDPI',
+    'Hautes-Pyrénées',
+    '@k_dubois',
+    'k.dubois@exemple.fr',
+    'fr-circo:65-01',
+  ],
   ['Lucas', 'Garnier', 'Ministre', 'Gouvernement', 'Intérieur', '@l_garnier', 'cabinet@exemple.fr'],
-] as const
+] as const satisfies readonly (readonly [
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string?,
+])[]
 
 const FIRST_NAMES = [
   'Nina',
@@ -308,7 +362,16 @@ export const seed = async (payload: Payload): Promise<void> => {
 
   const targetsByRef: Record<string, Record<string, unknown> & { id: number }> = {}
 
-  for (const [firstName, lastName, role, politicalGroup, district, handle, email] of TARGETS) {
+  for (const [
+    firstName,
+    lastName,
+    role,
+    politicalGroup,
+    district,
+    handle,
+    email,
+    area,
+  ] of TARGETS) {
     const externalRef = `${firstName}${lastName}`.toLowerCase().replace(/[^a-z]/g, '')
     const targetWhere = {
       and: [{ campaign: { equals: interpellation.id } }, { externalRef: { equals: externalRef } }],
@@ -347,6 +410,8 @@ export const seed = async (payload: Payload): Promise<void> => {
       role,
       politicalGroup,
       district,
+      // Député·es only: senators and ministers have no circonscription.
+      area: area ?? null,
       tags: [politicalGroup, district],
       channels: [
         channelRow('email', {
