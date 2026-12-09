@@ -27,6 +27,7 @@
 - `/api/petitions/:id/recent-signatures` : custom endpoint returning only pseudo + city + date, so `petition-signatures` can stay admin-only and never expose citizen emails.
 - `/api/petitions/:id/sign` (POST) : writes the signature straight away for a citizen who already has a session, otherwise issues a magic link carrying the filled-in form as its intent.
 - `/api/campaign-targets/:id/interpellate` (POST) : the same two outcomes for « j'ai interpellé ». Mounted on the target, not on the campaign, because the target is the thing acted on and carries its own campaign — so the campaign is never trusted from the request body.
+- `/api/areas/lookup?lat=&lon=` (GET) : the areas containing a point (v1: the législative circonscription), for the « Autour de moi » filter. Public, cacheable, never logs the coordinates.
 - `/api/citizens/magic-link` (POST) : requests a magic link. `/api/citizens/magic-link/verify` (GET) : redeems one — always redirects, the same URL a real emailed link points at. `/api/citizens/session/logout` (POST) : clears the citizen session. Not `/login`/`/logout`/`/verify/:id` — those paths are reserved, auto-registered by Payload on every auth-enabled collection.
 
 ## Data model
@@ -48,6 +49,7 @@ Collections in `src/collections/`. Field and collection names are English; conte
 
 - **Two campaign collections, one URL space** : `/:organization/:slug` resolves to either type, so slug uniqueness spans both collections. No DB constraint can express that — `validateUniqueCampaignSlug` enforces it.
 - **Interpellations are repeatable, signatures are not** : multiple submissions for the same (citizen, target, channel) are allowed by design, and the counter counts submissions, not people. Petitions are the opposite — one signature per citizen, enforced in a hook.
+- **« Autour de moi » matches `campaign-targets.area` against server-side point-in-polygon** (`src/lib/areas.ts`) : the GeoJSON is read into memory once and the address never leaves the request, so nothing is stored. `area` is `<country>-<level>:<code>` (`fr-circo:38-01`); the file is `data/map_circo_full.geojson` until #6's `data/out/circos.geojson` lands, and `next.config.ts` must list it in `outputFileTracingIncludes` or the standalone image does not ship it.
 - **Counters are denormalised, incremented with raw SQL** (`src/lib/counters.ts`) : never read-modify-write, which loses increments under concurrency.
 - **`campaign-targets` is campaign-scoped on purpose** : a shared `targets` collection of reusable people can be added later as a nullable relationship, turning today's inline identity fields into per-campaign overrides. Read targets through `resolveTarget()` so that fallback lands in one place.
 - **No optimistic counters** : an unauthenticated citizen acts before having an account, so the pending action is stored in `magic-links.intent` and only written once the link is clicked.
