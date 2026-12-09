@@ -3,7 +3,8 @@
 #     "requests",
 #     "geopandas",
 #     "shapely",
-#     "math"
+#     "math",
+#     "sys"
 # ]
 # ///
 
@@ -14,6 +15,7 @@ from shapely import maximum_inscribed_circle
 from shapely import coverage_clean
 from shapely.geometry.base import BaseGeometry
 import math
+import sys
 
 # === 1. import map from data.gouv.fr, the map has been initially published by Mapotempo
     #the map is built on top of a project carried out by Toxicode https://www.toxicode.fr/circonscriptions
@@ -22,6 +24,7 @@ import math
 
 server_mapo = "https://www.data.gouv.fr/api/1/datasets/r/e10a9c44-e122-4b35-8bca-25f87d953d25"
 response_mapo = requests.get(server_mapo)
+response_mapo.raise_for_status()
 # === 2. convert response to geodataframe
 gdf_mapo = gpd.read_file(response_mapo.content)
 
@@ -84,6 +87,10 @@ gdf_mapo_2154_clean.geometry = coverage_clean (
     merge_strategy="longest_border"
 )
 
+        #check if coverage is valid, end script if not
+if not gdf_mapo_2154_clean.is_valid_coverage() :
+    sys.exit("Error : The coverage of the geometry could not be repaired")
+
 # === 6. Simplify map
 gdf_mapo_2154_simplified = gdf_mapo_2154_clean.copy()
     # tolerance = 150 has been chosen to respect constraint max fle size of final file of 8Mb
@@ -100,7 +107,11 @@ response_scpo = requests.get(
         "f": "json"
     }
 )
+response_scpo.raise_for_status()
 gdf_scpo = gpd.read_file(response_scpo.content)
+        #test if the geodataframe contains 566 rows, exit if not
+if len(gdf_scpo.index) != 566 :
+    sys.exit("Error : the table attributes from SciencePo source does not contain 566 rows")
         #drop column with empty geometry
 gdf_scpo = gdf_scpo.drop("geometry",axis=1)
 # === 8. Prepare goedataframes for join
@@ -124,6 +135,9 @@ merged["REF"] = "977978-01"
 remain = gdf_mapo_2154_simplified.query("REF not in ('977-01','978-01')")
         #concat merged and remain
 gdf_mapo_2154_join = gpd.GeoDataFrame(gpd.pd.concat([remain,merged],ignore_index = True),crs=gdf_mapo_2154_simplified.crs)
+        #test if geodataframe contains 566 rows, exit if not
+if len(gdf_mapo_2154_join.index) != 566 :
+    sys.exit("Error : the geodaframe from Mapotemp, after corrections, does not contain 566 rows.")
         #keep columns useful for join
 gdf_mapo_2154_join = gdf_mapo_2154_join[["REF","geometry"]]
         #fill the REF values with leading zeros to respect common format with other gdf
