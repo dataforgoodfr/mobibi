@@ -2,9 +2,7 @@
 # dependencies = [
 #     "requests",
 #     "geopandas",
-#     "shapely",
-#     "math",
-#     "sys"
+#     "shapely"
 # ]
 # ///
 
@@ -15,7 +13,8 @@ from shapely import maximum_inscribed_circle
 from shapely import coverage_clean
 from shapely.geometry.base import BaseGeometry
 import math
-import sys
+from pathlib import Path
+from shapely.geometry import Point
 
 # === 1. import map from data.gouv.fr, the map has been initially published by Mapotempo
     #the map is built on top of a project carried out by Toxicode https://www.toxicode.fr/circonscriptions
@@ -34,12 +33,55 @@ gdf_mapo = gdf_mapo.dissolve(by="REF", as_index=False)
 # === 4. convert to EPSG:2154 (RGF93/Lambert-93, official projection for Metropolitan France), gdf_mapo is initially in ESPG:4326)
 gdf_mapo_2154 = gdf_mapo.to_crs(epsg=2154)
 
-# === 5. map coverage repairs (close gaps and resolve overlaps)
+# == 5. Polygons repairs
+    #function to repair polygons
+def repair_polygonal(geom: BaseGeometry) -> BaseGeometry:
+    """make_valid, then keep only the polygonal parts of the result."""
+    if geom.is_valid:
+        return geom
+
+    fixed = make_valid(geom)
+
+    if fixed.geom_type == "GeometryCollection":
+        parts = [g for g in fixed.geoms if g.geom_type in ("Polygon", "MultiPolygon")]
+        if not parts:
+            raise ValueError("repair produced no polygonal geometry")
+        fixed = parts[0] if len(parts) == 1 else MultiPolygon(
+            [p for g in parts for p in (g.geoms if g.geom_type == "MultiPolygon" else [g])]
+        )
+    if fixed.is_empty:
+        raise ValueError("repair produced an empty geometry")
+    return fixed
+
+AREA_TOLERANCE = 2e-9       # relative, this tolerance has been chosen by increasing progressively the value proposed by the source (1e-9)
+
+def repair_with_area_check(geom: BaseGeometry, tol: float = AREA_TOLERANCE):
+    before = geom.area
+    fixed = repair_polygonal(geom)
+    after = fixed.area
+
+    if before > 0:
+        drift = abs(after - before) / before
+        if drift > tol:
+            raise ValueError(
+                f"repair changed area by {drift:.2%} "
+                f"({before:.6f} -> {after:.6f})"
+            )
+    return fixed
+
+    #check if some geometries are unvalid
+geo_errors = gdf_mapo_2154.geometry.is_valid_reason()[gdf_mapo_2154.geometry.is_valid_reason() != "Valid Geometry"]
+
+if not geo_errors.empty :
+    gdf_mapo_2154.apply(repair_with_area_check)
+
+
+# === 6. map coverage repairs (close gaps and resolve overlaps)
     # === a. function to return max diameter of circles contained by gaps
 
-def max_gap_width(geom= BaseGeometry):
+def max_gap_width(gdf: gpd.GeoDataFrame) -> int:
         # i. Merge all polygons into one
-    dissolved = geom.union_all()
+    dissolved = gdf.union_all()
 
         # ii. Extract interior holes as individual Polygons
     gaps = []
@@ -49,7 +91,7 @@ def max_gap_width(geom= BaseGeometry):
         for interior in poly.interiors:
             gaps.append(Polygon(interior))
 
-    gaps_gdf = gpd.GeoDataFrame(geometry=gaps, crs=geom.crs)
+    gaps_gdf = gpd.GeoDataFrame(geometry=gaps, crs=gdf.crs)
 
         # iii. Calculate max width of the gaps
     if not gaps_gdf.empty:
@@ -88,66 +130,101 @@ gdf_mapo_2154_clean.geometry = coverage_clean (
 )
 
         #check if coverage is valid, end script if not
-if not gdf_mapo_2154_clean.is_valid_coverage() :
-    sys.exit("Error : The coverage of the geometry could not be repaired")
+assert gdf_mapo_2154_clean.is_valid_coverage(),"Error : The coverage of the geometry could not be repaired"
 
-# === 6. Simplify map
+# === 7. Simplify map
 gdf_mapo_2154_simplified = gdf_mapo_2154_clean.copy()
     # tolerance = 150 has been chosen to respect constraint max fle size of final file of 8Mb
 gdf_mapo_2154_simplified.geometry = gdf_mapo_2154_simplified.geometry.simplify_coverage(tolerance=150)
 
-# === 7. Retrieve attributes from SciencePo maintained map
-server_arcgis = "https://services-eu1.arcgis.com/bFTOZwh6Wo1fgzl7/ArcGIS/rest/services/Circonscriptions_legislatives_France/FeatureServer"
-response_scpo = requests.get(
-    server_arcgis + "/0/query", #endpoint of the geocoding service
-    params={
-        "where": "1=1",
-        "outFields": "code_dpt,nom_dpt,num_circ,Circonscription", #attributes needed from the source
-        "returnGeometry": "false",
-        "f": "json"
-    }
-)
-response_scpo.raise_for_status()
-gdf_scpo = gpd.read_file(response_scpo.content)
-        #test if the geodataframe contains 566 rows, exit if not
-if len(gdf_scpo.index) != 566 :
-    sys.exit("Error : the table attributes from SciencePo source does not contain 566 rows")
-        #drop column with empty geometry
-gdf_scpo = gdf_scpo.drop("geometry",axis=1)
-# === 8. Prepare goedataframes for join
-    # === a. Sc. Po gdf
-        # change code_dpt of COM and DROM to number format
-gdf_scpo = gdf_scpo.replace({'code_dpt' : { 'ZA':'971' , 'ZM':'976' , 'ZD':'974' , 'ZB':'972' , 'ZC':'973' , 'ZN' : '988', 'ZS' : '975', 'ZX' : '977978', 'ZW' : '986', 'ZP' : '987' }})
-        #change num_circ to a 2 digts format
-gdf_scpo["num_circ"] = gdf_scpo["num_circ"].str.zfill(2)
-        #change code_dpt to a 6 digits format (to cover the SAINT-MARTIN/SAINT-BARTHELEMY case)
-gdf_scpo["code_dpt"] = gdf_scpo["code_dpt"].str.zfill(6)
-        #id_circo combining code_dpt and num_circ
-gdf_scpo["id_circo"] = gdf_scpo["code_dpt"] + "-" + gdf_scpo["num_circ"]
-        #label combining nom_dpt and Circonscription only if the two values are different, else we had "- circonscription unique" at the end
-gdf_scpo["label"] = (gdf_scpo["nom_dpt"].str.lower() + " - " + gdf_scpo["Circonscription"]).where(gdf_scpo["nom_dpt"].str.lower()!=gdf_scpo["Circonscription"].str.lower(),gdf_scpo["nom_dpt"].str.lower() + " - circonscription unique")
 
-    # === b. Mapotempo gdf
-        # merge Saint-Barthelemy (978) and Saint Martin (977) rows
+
+# === 8. Add the attributes of the circonscriptions
+
+    # merge Saint-Barthelemy (978) and Saint Martin (977) rows; only 977-01 is kept
 merged = gdf_mapo_2154_simplified.query("REF in ('977-01','978-01')").dissolve(aggfunc="first", as_index=False)
-merged["REF"] = "977978-01"
         # filter out the merged rows
 remain = gdf_mapo_2154_simplified.query("REF not in ('977-01','978-01')")
         #concat merged and remain
-gdf_mapo_2154_join = gpd.GeoDataFrame(gpd.pd.concat([remain,merged],ignore_index = True),crs=gdf_mapo_2154_simplified.crs)
-        #test if geodataframe contains 566 rows, exit if not
-if len(gdf_mapo_2154_join.index) != 566 :
-    sys.exit("Error : the geodaframe from Mapotemp, after corrections, does not contain 566 rows.")
-        #keep columns useful for join
-gdf_mapo_2154_join = gdf_mapo_2154_join[["REF","geometry"]]
-        #fill the REF values with leading zeros to respect common format with other gdf
-gdf_mapo_2154_join["REF"] = gdf_mapo_2154_join["REF"].str.zfill(9)
+gdf_mapo_2154_merged = gpd.GeoDataFrame(gpd.pd.concat([remain,merged],ignore_index = True),crs=gdf_mapo_2154_simplified.crs)
 
-# === 9. Join dataframes
-gdf_final_2154 = gdf_mapo_2154_join.join(gdf_scpo.set_index("id_circo"), on="REF")
+    # add the departement names
+DEPARTEMENTS = {
+    "01": "Ain", "02": "Aisne", "03": "Allier", "04": "Alpes-de-Haute-Provence",
+    "05": "Hautes-Alpes", "06": "Alpes-Maritimes", "07": "Ardèche", "08": "Ardennes",
+    "09": "Ariège", "10": "Aube", "11": "Aude", "12": "Aveyron",
+    "13": "Bouches-du-Rhône", "14": "Calvados", "15": "Cantal", "16": "Charente",
+    "17": "Charente-Maritime", "18": "Cher", "19": "Corrèze", "2A": "Corse-du-Sud",
+    "2B": "Haute-Corse", "21": "Côte-d'Or", "22": "Côtes-d'Armor", "23": "Creuse",
+    "24": "Dordogne", "25": "Doubs", "26": "Drôme", "27": "Eure",
+    "28": "Eure-et-Loir", "29": "Finistère", "30": "Gard", "31": "Haute-Garonne",
+    "32": "Gers", "33": "Gironde", "34": "Hérault", "35": "Ille-et-Vilaine",
+    "36": "Indre", "37": "Indre-et-Loire", "38": "Isère", "39": "Jura",
+    "40": "Landes", "41": "Loir-et-Cher", "42": "Loire", "43": "Haute-Loire",
+    "44": "Loire-Atlantique", "45": "Loiret", "46": "Lot", "47": "Lot-et-Garonne",
+    "48": "Lozère", "49": "Maine-et-Loire", "50": "Manche", "51": "Marne",
+    "52": "Haute-Marne", "53": "Mayenne", "54": "Meurthe-et-Moselle", "55": "Meuse",
+    "56": "Morbihan", "57": "Moselle", "58": "Nièvre", "59": "Nord",
+    "60": "Oise", "61": "Orne", "62": "Pas-de-Calais", "63": "Puy-de-Dôme",
+    "64": "Pyrénées-Atlantiques", "65": "Hautes-Pyrénées", "66": "Pyrénées-Orientales", "67": "Bas-Rhin",
+    "68": "Haut-Rhin", "69": "Rhône", "70": "Haute-Saône", "71": "Saône-et-Loire",
+    "72": "Sarthe", "73": "Savoie", "74": "Haute-Savoie", "75": "Paris",
+    "76": "Seine-Maritime", "77": "Seine-et-Marne", "78": "Yvelines", "79": "Deux-Sèvres",
+    "80": "Somme", "81": "Tarn", "82": "Tarn-et-Garonne", "83": "Var",
+    "84": "Vaucluse", "85": "Vendée", "86": "Vienne", "87": "Haute-Vienne",
+    "88": "Vosges", "89": "Yonne", "90": "Territoire de Belfort", "91": "Essonne",
+    "92": "Hauts-de-Seine", "93": "Seine-Saint-Denis", "94": "Val-de-Marne", "95": "Val-d'Oise",
+    "ZA": "Guadeloupe", "ZB": "Martinique", "ZC": "Guyane", "ZD": "La Réunion",
+    "ZS": "Saint-Pierre-et-Miquelon", "ZM": "Mayotte", "ZX": "Saint-Barthélemy et Saint-Martin",
+    "ZW": "Wallis-et-Futuna", "ZP": "Polynésie française", "ZN": "Nouvelle-Calédonie",
+}
+    #create in the code_dpt dimension
+gdf_mapo_2154_merged["code_dpt"] = gdf_mapo_2154_merged["REF"].str.split("-").str[0]
+    #remove leading zeros to have a 2 digits format
+gdf_mapo_2154_merged["code_dpt"] = gdf_mapo_2154_merged["code_dpt"].str.lstrip("0").str.zfill(2)
+        #replace DROM and COM number by 2-characters code
+gdf_mapo_2154_merged.replace({'code_dpt' : { '971':'ZA' , '976':'ZM' , '974':'ZD' , '972':'ZB' , '973':'ZC' , '988':'ZN', '975':'ZS', '977':'ZX' , '986':'ZW', '987':'ZP' }},inplace=True)
+    #create the num_circ dimension
+gdf_mapo_2154_merged["num_circ"] = gdf_mapo_2154_merged["REF"].str.split("-").str[1]
+    #create the label dimennsion
+def ordinal(n: int) -> str:
+    return "1re" if n == 1 else f"{n}e"
+dpt = gdf_mapo_2154_merged["code_dpt"]
+num = gdf_mapo_2154_merged["num_circ"].astype(int)
+unique = dpt.map(dpt.value_counts()) == 1  # Lozère, Creuse, Saint-Pierre-et-Miquelon…
+gdf_mapo_2154_merged["label"] = [
+    f"{DEPARTEMENTS[d]} - " + ("circonscription unique" if u else f"{ordinal(n)} circonscription")
+    for d, n, u in zip(dpt, num, unique)
+]
+    #select REF (changed to code) label and geometry columns
+        #create code column
+gdf_mapo_2154_merged["code"] = gdf_mapo_2154_merged["code_dpt"] + "-" + gdf_mapo_2154_merged["num_circ"]
+gdf_mapo_2154_final = gdf_mapo_2154_merged[["code", "label", "geometry"]]
 
-# === 10. Convert back to ESPG:4326
-gdf_final_4326 = gdf_final_2154.to_crs(epsg = 4326)
+# === 9. Convert back to ESPG:4326
+gdf_final_4326 = gdf_mapo_2154_final.to_crs(epsg = 4326)
+
+# === 10. checks before writing file
+    # Data quality
+assert len(gdf_final_4326) == 566, f"{len(gdf_final_4326)} circos, should be 566"
+assert gdf_final_4326["code"].is_unique, "duplicates in code column"
+assert gdf_final_4326["code"].str.fullmatch(r"(\d{2}|2[AB]|Z[ABCDMNPSWX])-\d{2}").all(), "code does not respect format"
+assert gdf_final_4326["label"].notna().all(), "mising label (failed match with departements ?)"
+    # Precision of map
+CHECKS = {
+    (5.7245, 45.1885): "38-01",    # Grenoble, mairie
+    (166.46471033929353, -22.225926327925777): "ZN-02", #limite entre la 1ière et 2ième circo à Nouméa
+    (2.3789859091774375,48.884478285935394) : "75-16", #limite entre la 16iem et 17ieme circo
+    (2.3184, 48.8617): "75-02",    # Paris, Palais Bourbon
+    (8.7369, 41.9192): "2A-01",    # Ajaccio
+    (-61.5333, 16.2411): "ZA-01", # Pointe-à-Pitre
+    (-62.8508, 17.8962): "ZX-01", # Gustavia
+}
+for (lon, lat), expected in CHECKS.items():
+    found = gdf_final_4326[gdf_final_4326.contains(Point(lon, lat))]["code"].tolist()
+    assert found == [expected], f"({lon}, {lat}) -> {found}, attendu {expected}"
 
 # === 11. Save to geoJSON
-gdf_final_4326.to_file("data/out/circo.geojson",driver="GeoJSON")
+OUT = Path(__file__).parent / "out" / "circos.geojson"
+OUT.parent.mkdir(exist_ok=True)
+gdf_final_4326.to_file(OUT, driver="GeoJSON")
