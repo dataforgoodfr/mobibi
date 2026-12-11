@@ -8,8 +8,8 @@
 
 import requests
 import geopandas as gpd
-from shapely.geometry import Polygon
-from shapely import maximum_inscribed_circle
+from shapely.geometry import Polygon, MultiPolygon
+from shapely import maximum_inscribed_circle, make_valid
 from shapely import coverage_clean
 from shapely.geometry.base import BaseGeometry
 import math
