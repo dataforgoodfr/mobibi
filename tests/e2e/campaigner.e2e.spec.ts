@@ -54,6 +54,18 @@ test.describe('Campaigner dashboard', () => {
     baseURL,
   }) => {
     await campaignerLoginAndLogout(page, baseURL!)
+    await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
+
+    await page.goto('/fr/dashboard')
+    const header = page.getByRole('banner')
+    await expect(header.getByRole('link', { name: 'Camille Martin' })).toBeVisible({
+      timeout: 15000,
+    })
+    await expect(header.getByRole('button', { name: 'Se connecter' })).toHaveCount(0)
+    const headerLanding = page.waitForRequest(new URL('/', baseURL).href)
+    await header.getByRole('button', { name: 'Se déconnecter' }).click()
+    await headerLanding
+    await expect(page).toHaveURL('/fr', { timeout: 15000 })
 
     const cookies = await context.cookies()
     expect(cookies.find((cookie) => cookie.name === 'campaigner-token')).toBeUndefined()

@@ -2,9 +2,12 @@ import { headers } from 'next/headers'
 import Link from 'next/link'
 import { getPayload } from 'payload'
 
+import { CampaignerMenu } from '@/components/auth/campaigner-menu'
 import { CitizenMenu } from '@/components/auth/citizen-menu'
 import { LoginModal } from '@/components/auth/login-modal'
 import { Logo } from '@/components/brand/logo'
+import { getCampaignerAuthConfig } from '@/lib/campaignerAuthConfig'
+import { getCampaigner } from '@/lib/campaignerSession'
 import { getCitizen, toCitizenIdentity } from '@/lib/citizenSession'
 import type { Locale } from '@/lib/locale'
 import { cn } from '@/lib/utils'
@@ -19,7 +22,12 @@ import config from '@payload-config'
  */
 export async function TopNav({ lang }: { lang: Locale }) {
   const payload = await getPayload({ config })
-  const citizen = await getCitizen(payload, await headers())
+  const requestHeaders = await headers()
+  const citizen = await getCitizen(payload, requestHeaders)
+  const campaigner =
+    !citizen && getCampaignerAuthConfig().method === 'oidc'
+      ? await getCampaigner(payload, requestHeaders)
+      : null
 
   return (
     <header className="sticky top-0 z-40 border-b-[length:var(--bd-w)] border-ink bg-paper">
@@ -40,6 +48,8 @@ export async function TopNav({ lang }: { lang: Locale }) {
           </Link>
           {citizen ? (
             <CitizenMenu citizen={toCitizenIdentity(citizen)} />
+          ) : campaigner ? (
+            <CampaignerMenu campaigner={campaigner} lang={lang} />
           ) : (
             <LoginModal lang={lang} />
           )}
