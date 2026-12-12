@@ -20,8 +20,8 @@ type Step = 'form' | 'sent'
 /**
  * "Se connecter" — signup and login are the same flow, magic link only. Two
  * steps: capture the email, wait for the link. There is no in-page "I
- * clicked it" step — the emailed link is a real GET redirect
- * (`verifyMagicLinkRedirect` in `src/endpoints/magicLink.ts`) that lands the
+ * clicked it" step — the emailed link opens a « Confirmer » page
+ * (`verifyMagicLinkPage` in `src/endpoints/magicLink.ts`) whose form POST lands the
  * citizen back on the site already signed in via a full navigation, so this
  * modal has nothing to do once the link is sent. No cross-tab sync either
  * (out of scope for V0): closing the modal and interacting again after

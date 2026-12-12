@@ -40,9 +40,10 @@ test.describe('Citizen auth', () => {
     await expect(page.getByText('Regarde tes mails')).toBeVisible()
 
     // A plain GET navigation, exactly what clicking the link in an inbox
-    // does — `verifyMagicLinkRedirect` sets the session cookie and redirects
-    // to `/fr`.
+    // does — it only shows the confirm page; the « Confirmer » POST sets the
+    // session cookie and redirects to `/fr`.
     await page.goto(`/api/citizens/magic-link/verify?token=${devToken}&lang=fr`)
+    await page.getByRole('button', { name: 'Confirmer' }).click()
 
     // A generous timeout here: this navigation lands on a cold RSC render of
     // `TopNav` (reading the cookie via Payload's local API), and running

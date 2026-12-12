@@ -81,15 +81,15 @@ export const getServerURL = (): string =>
 const EMAIL_COPY: Record<MagicLink['intent']['type'], { subject: string; lead: string }> = {
   login: {
     subject: 'Ton lien de connexion mobibi',
-    lead: 'Clique sur ce lien pour te connecter à mobibi',
+    lead: 'Ouvre ce lien puis clique sur « Confirmer » pour te connecter à mobibi',
   },
   'petition-signature': {
     subject: 'Confirme ta signature',
-    lead: 'Clique sur ce lien pour confirmer ta signature',
+    lead: 'Ouvre ce lien puis clique sur « Confirmer » pour valider ta signature',
   },
   'interpellation-submission': {
     subject: 'Confirme ton interpellation',
-    lead: 'Clique sur ce lien pour confirmer ton interpellation',
+    lead: 'Ouvre ce lien puis clique sur « Confirmer » pour valider ton interpellation',
   },
 }
 
@@ -136,13 +136,13 @@ export const sendMagicLink = async (
  * Every intent type carries them — they are supplied at request time and only
  * consumed at redemption time, whatever the pending action is.
  */
-const pendingLoginPayload = (intent: MagicLink['intent']): { pseudo?: string; lang?: Locale } => {
+const pendingLoginPayload = (intent: MagicLink['intent']): { pseudo?: string; lang: Locale } => {
   const value = intent.payload
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { lang: 'fr' }
   const record = value as Record<string, unknown>
   return {
     pseudo: typeof record.pseudo === 'string' ? record.pseudo : undefined,
-    lang: typeof record.lang === 'string' && isLocale(record.lang) ? record.lang : undefined,
+    lang: typeof record.lang === 'string' && isLocale(record.lang) ? record.lang : 'fr',
   }
 }
 
@@ -246,6 +246,31 @@ const performIntent = async (
   }
 }
 
+/** The link a raw token points at, only if it is still redeemable. Writes nothing. */
+const findUsableLink = async (req: PayloadRequest, rawToken: string) => {
+  const { docs } = await req.payload.find({
+    collection: 'magic-links',
+    where: { tokenHash: { equals: hashToken(rawToken) } },
+    limit: 1,
+    req,
+  })
+  const link = docs[0]
+  return link && !link.usedAt && new Date(link.expiresAt) >= new Date() ? link : null
+}
+
+/**
+ * What the confirm page needs to show, for a token that can still be redeemed
+ * (`null` otherwise). Strictly read-only: a mail scanner opening the emailed
+ * URL must not consume it — only `consumeMagicLink`, behind a POST, may.
+ */
+export const peekMagicLink = async (
+  req: PayloadRequest,
+  rawToken: string,
+): Promise<{ type: MagicLink['intent']['type']; lang: Locale } | null> => {
+  const link = await findUsableLink(req, rawToken)
+  return link ? { type: link.intent.type, lang: pendingLoginPayload(link.intent).lang } : null
+}
+
 /**
  * Redeems a raw token: validates it, claims it (single-use), finds-or-creates
  * the citizen, establishes a session, and performs whatever action the link
@@ -258,16 +283,9 @@ export const consumeMagicLink = async (
   rawToken: string,
 ): Promise<{ citizen: Citizen; cookie: string; lang: Locale; redirectTo: string } | null> => {
   const { payload } = req
-  const tokenHash = hashToken(rawToken)
 
-  const { docs } = await payload.find({
-    collection: 'magic-links',
-    where: { tokenHash: { equals: tokenHash } },
-    limit: 1,
-    req,
-  })
-  const link = docs[0]
-  if (!link || link.usedAt || new Date(link.expiresAt) < new Date()) return null
+  const link = await findUsableLink(req, rawToken)
+  if (!link) return null
 
   // The atomic claim is the fix for the race above. Whoever loses it stops here.
   if (!(await claimMagicLink(req, link.id))) return null
@@ -312,8 +330,7 @@ export const consumeMagicLink = async (
   }
 
   const cookie = await createCitizenSession(req, citizen.id)
-  const resolvedLang = lang ?? 'fr'
-  const redirectTo = await performIntent(req, link.intent, citizen, resolvedLang)
+  const redirectTo = await performIntent(req, link.intent, citizen, lang)
 
-  return { citizen, cookie, lang: resolvedLang, redirectTo }
+  return { citizen, cookie, lang, redirectTo }
 }

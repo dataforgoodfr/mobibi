@@ -1,7 +1,7 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 import { ValidationError } from 'payload'
 
-import { consumeMagicLink, getServerURL, sendMagicLink } from '@/lib/magicLink'
+import { consumeMagicLink, getServerURL, peekMagicLink, sendMagicLink } from '@/lib/magicLink'
 import { isLocale, type Locale, PUBLIC_LOCALES } from '@/lib/locale'
 import type { MagicLink } from '@/payload-types'
 
@@ -38,7 +38,7 @@ export const readJsonBody = async (req: PayloadRequest): Promise<Record<string, 
  * The email always goes out (via whatever `payload.config.email` adapter is
  * configured — see `src/lib/email.ts`, which in dev logs the full body, link
  * included, to the console). Outside production the response ALSO carries the
- * raw token, so e2e tests can jump straight to `verifyMagicLinkRedirect`
+ * raw token, so e2e tests can jump straight to `verifyMagicLinkPage`
  * without a real inbox; no modal ever reads it, and a human developer copies
  * the link from the terminal like anyone else.
  */
@@ -90,37 +90,98 @@ export const requestMagicLink: Endpoint = {
   },
 }
 
+const COPY: Record<Locale, Record<MagicLink['intent']['type'], string>> = {
+  fr: {
+    login: 'Confirme ta connexion à mobibi',
+    'petition-signature': 'Confirme ta signature',
+    'interpellation-submission': 'Confirme ton interpellation',
+  },
+}
+
+const escapeHTML = (value: string): string =>
+  value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+const redirect = (location: string, status: number, cookie?: string): Response => {
+  const headers = new Headers({ Location: location })
+  if (cookie) headers.append('Set-Cookie', cookie)
+  return new Response(null, { status, headers })
+}
+
+const expiredURL = (lang: Locale): string => `${getServerURL()}/${lang}?magicLink=expired`
+
 /**
- * The URL a real emailed link points at. Always redirects — a citizen
- * clicking a link in their mail client expects to land back in the app, not
- * see raw JSON. Sets the session cookie on success and follows the
- * destination the intent decided (`performIntent`, in `src/lib/magicLink.ts`:
- * the locale's home for a plain login, the petition page for a signature); on
- * failure, redirects to the same locale's home with a query flag the UI can
- * read.
+ * The URL a real emailed link points at. A GET must never redeem: mail
+ * scanners and link-preview bots open every URL in an email, and would burn the
+ * link (and write the pending signature / interpellation) before the citizen
+ * clicks. So this only checks the token and serves a « Confirmer » page whose
+ * plain HTML form POSTs it to `confirmMagicLink` — deliberately no JavaScript
+ * auto-submit, since some scanners run scripts. The token goes in the form
+ * body, never in a URL a scanner could follow.
  */
-export const verifyMagicLinkRedirect: Endpoint = {
+export const verifyMagicLinkPage: Endpoint = {
   path: '/magic-link/verify',
   method: 'get',
   handler: async (req: PayloadRequest) => {
     const url = new URL(req.url ?? '', 'http://localhost')
     const token = url.searchParams.get('token')
-    // Only ever used for the *failure* redirect below, where there's no
-    // magic-link row left to read a trustworthy `lang` back from. On success,
-    // `result.redirectTo` — built from the row, not this request's query
-    // string — is what decides the destination.
+    // Only used for the failure redirect, where there is no row to read a
+    // trustworthy `lang` back from.
     const fallbackLang = readLang(url.searchParams.get('lang'))
 
-    const result = token ? await consumeMagicLink(req, token) : null
+    const link = token ? await peekMagicLink(req, token) : null
+    if (!token || !link) return redirect(expiredURL(fallbackLang), 302)
 
-    const serverURL = getServerURL()
-    const destination = result
-      ? `${serverURL}${result.redirectTo}`
-      : `${serverURL}/${fallbackLang}?magicLink=expired`
+    const title = COPY[link.lang][link.type]
+    const html = `<!doctype html>
+<html lang="${link.lang}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>${escapeHTML(title)}</title>
+  </head>
+  <body style="font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;text-align:center">
+    <h1>${escapeHTML(title)}</h1>
+    <form method="post" action="/api/citizens/magic-link/verify">
+      <input type="hidden" name="token" value="${escapeHTML(token)}">
+      <input type="hidden" name="lang" value="${link.lang}">
+      <button type="submit" style="font-size:1.1rem;padding:.7rem 1.5rem;cursor:pointer">Confirmer</button>
+    </form>
+  </body>
+</html>`
 
-    const headers = new Headers({ Location: destination })
-    if (result) headers.append('Set-Cookie', result.cookie)
+    return new Response(html, {
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    })
+  },
+}
 
-    return new Response(null, { status: 302, headers })
+/**
+ * Redeems the token the confirm page POSTed: sets the session cookie and
+ * follows the destination the intent decided (`performIntent`, in
+ * `src/lib/magicLink.ts` — built from the row, never from this request); on
+ * failure redirects to the locale's home with a flag the UI can read. 303, so
+ * the browser turns the POST into a GET on the destination.
+ */
+export const confirmMagicLink: Endpoint = {
+  path: '/magic-link/verify',
+  method: 'post',
+  handler: async (req: PayloadRequest) => {
+    // Cookie is SameSite=Lax, so a cross-site form could otherwise sign the
+    // visitor into an attacker's account with the attacker's own token. Browsers
+    // always send Origin on a POST; refuse before the token is even read.
+    if (req.headers.get('origin') !== new URL(getServerURL()).origin) {
+      return new Response('Forbidden', { status: 403 })
+    }
+
+    const form = await req.formData?.().catch(() => null)
+    const token = form?.get('token')
+    const lang = readLang(form?.get('lang'))
+
+    const result = typeof token === 'string' && token ? await consumeMagicLink(req, token) : null
+
+    return result
+      ? redirect(`${getServerURL()}${result.redirectTo}`, 303, result.cookie)
+      : redirect(expiredURL(lang), 303)
   },
 }

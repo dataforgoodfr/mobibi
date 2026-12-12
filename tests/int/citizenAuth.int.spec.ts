@@ -1,6 +1,7 @@
 import { createLocalReq, getPayload, type Payload, type PayloadRequest } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { confirmMagicLink, verifyMagicLinkPage } from '@/endpoints/magicLink'
 import { citizenSessionStrategy } from '@/lib/citizenSession'
 import { consumeMagicLink, createMagicLink } from '@/lib/magicLink'
 import config from '@/payload.config'
@@ -124,5 +125,50 @@ describe('magic link', () => {
   it('citizenSessionStrategy returns no user when no cookie is present', async () => {
     const authed = await citizenSessionStrategy.authenticate({ headers: new Headers(), payload })
     expect(authed.user).toBeNull()
+  })
+
+  it('GET on a valid token only shows the confirm page; the POST redeems it once', async () => {
+    const email = `citizen-auth-${run}-scan@example.com`
+    const { rawToken } = await createMagicLink(req, { email, pseudo: 'Sacha', lang: 'fr' })
+    const citizens = () =>
+      payload.find({ collection: 'citizens', where: { email: { equals: email } }, limit: 1 })
+
+    // A mail scanner's visit.
+    const url = `http://localhost/api/citizens/magic-link/verify?token=${rawToken}&lang=fr`
+    const page = await verifyMagicLinkPage.handler({ ...req, url } as PayloadRequest)
+    expect(page.status).toBe(200)
+    expect(await page.text()).toContain('Confirmer')
+    expect(page.headers.get('set-cookie')).toBeNull()
+    const { docs } = await payload.find({
+      collection: 'magic-links',
+      where: { email: { equals: email } },
+    })
+    expect(docs[0].usedAt).toBeFalsy()
+    expect((await citizens()).docs).toHaveLength(0)
+
+    const post = (origin: string | null = 'http://localhost:3000') =>
+      confirmMagicLink.handler({
+        ...req,
+        headers: new Headers(origin ? { origin } : {}),
+        formData: async () => new URLSearchParams({ token: rawToken, lang: 'fr' }),
+      } as unknown as PayloadRequest)
+    // A cross-site form post is refused and leaves the link unused.
+    expect((await post('https://evil.example')).status).toBe(403)
+    expect((await post(null)).status).toBe(403)
+    expect((await citizens()).docs).toHaveLength(0)
+
+    const ok = await post()
+    expect(ok.status).toBe(303)
+    expect(ok.headers.get('set-cookie')).toContain('citizen-token=')
+    const created = (await citizens()).docs
+    expect(created).toHaveLength(1)
+    citizenIds.push(created[0].id)
+
+    // Single-use, and a used link on either step goes to the expired redirect.
+    const again = await post()
+    expect(again.headers.get('location')).toContain('/fr?magicLink=expired')
+    expect(again.headers.get('set-cookie')).toBeNull()
+    const gone = await verifyMagicLinkPage.handler({ ...req, url } as PayloadRequest)
+    expect(gone.status).toBe(302)
   })
 })
