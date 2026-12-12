@@ -64,7 +64,8 @@ export const PetitionSignatures: CollectionConfig = {
     delete: isAdmin,
   },
   // A concurrent duplicate gets past the hook and is refused here, as a
-  // ValidationError whose `path` is "petition_id, citizen_id" (not "citizen").
+  // ValidationError whose `path` is "petition_id, citizen_id" (not "citizen"), or
+  // null if Postgres does not write its error details in English.
   indexes: [{ fields: ['petition', 'citizen'], unique: true }],
   hooks: {
     beforeValidate: [oneSignaturePerCitizen],
