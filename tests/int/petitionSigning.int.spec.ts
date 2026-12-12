@@ -5,7 +5,7 @@ import {
   type PayloadRequest,
   ValidationError,
 } from 'payload'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { signPetition } from '@/endpoints/signPetition'
 import { consumeMagicLink, createMagicLink } from '@/lib/magicLink'
@@ -108,7 +108,16 @@ describe('petition signing', () => {
     expect(await signatureCount()).toBe(before)
   })
 
-  /** A fresh citizen, and how many signatures they have on the petition. */
+  /**
+   * Makes the hook's count see nothing for both calls, as when two requests
+   * arrive together — otherwise timing decides whether the database is reached.
+   */
+  const bothPassTheHook = () =>
+    vi
+      .spyOn(payload, 'count')
+      .mockResolvedValueOnce({ totalDocs: 0 })
+      .mockResolvedValueOnce({ totalDocs: 0 })
+
   const newCitizen = (suffix: string) =>
     payload.create({
       collection: 'citizens',
@@ -126,6 +135,7 @@ describe('petition signing', () => {
     const { id } = await newCitizen('race')
     const before = await signatureCount()
 
+    bothPassTheHook()
     // One request each, as two real HTTP requests would have.
     const results = await Promise.allSettled([
       createSignature(await createLocalReq({}, payload), id, { petitionId }),
@@ -158,6 +168,7 @@ describe('petition signing', () => {
       return { code: response.status, ...(await response.json()) }
     }
 
+    bothPassTheHook()
     const answers = await Promise.all([sign(), sign()])
 
     expect(answers.sort((a, b) => a.status.localeCompare(b.status))).toEqual([

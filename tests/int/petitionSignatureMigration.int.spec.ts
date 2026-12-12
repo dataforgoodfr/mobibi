@@ -1,6 +1,6 @@
 import { sql } from '@payloadcms/db-postgres'
 import { getPayload, type Payload } from 'payload'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { up } from '@/migrations/20261212_212137_unique_petition_signature'
 import config from '@/payload.config'
@@ -65,7 +65,9 @@ describe('unique petition signature migration', () => {
         await sign(duplicated, a)
         await sign(duplicated, a)
 
-        await up({ db: tx } as Parameters<typeof up>[0])
+        const warn = vi.spyOn(payload.logger, 'warn')
+        await up({ db: tx, payload } as Parameters<typeof up>[0])
+        expect(warn).toHaveBeenCalledWith('Deleted 2 duplicate petition signatures')
 
         const left = await rows(
           sql`SELECT id FROM petition_signatures WHERE petition_id IN (${duplicated}, ${untouched}) ORDER BY id`,
