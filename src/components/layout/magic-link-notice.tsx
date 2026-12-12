@@ -4,10 +4,11 @@ import { X } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
-const MESSAGES: Record<string, string> = {
-  expired: "Ce lien n'est plus valide. Recommence pour en recevoir un nouveau.",
-  closed: "Cette campagne est fermée, ta participation n'a pas été enregistrée.",
-}
+// A `Map`, not an object: the key comes from the URL, and `__proto__` must miss.
+const MESSAGES = new Map([
+  ['expired', "Ce lien n'est plus valide. Recommence pour en recevoir un nouveau."],
+  ['closed', "Cette campagne est fermée, ta participation n'a pas été enregistrée."],
+])
 
 /** Says why a magic link did not do what it promised (`?magicLink=…`). */
 export function MagicLinkNotice() {
@@ -15,7 +16,7 @@ export function MagicLinkNotice() {
   const pathname = usePathname()
   const router = useRouter()
   // Read once: the flag is stripped from the URL below, the message must stay.
-  const [message, setMessage] = useState(() => MESSAGES[params.get('magicLink') ?? ''])
+  const [message, setMessage] = useState(() => MESSAGES.get(params.get('magicLink') ?? ''))
 
   // So a reload or a shared link does not show it again.
   useEffect(() => {

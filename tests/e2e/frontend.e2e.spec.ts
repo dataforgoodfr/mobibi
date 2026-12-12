@@ -64,7 +64,7 @@ test.describe('Frontend', () => {
     ['expired', "Ce lien n'est plus valide"],
     ['closed', 'Cette campagne est fermée'],
   ]) {
-    test(`says why a ${flag} magic link did nothing, once`, async ({ page }) => {
+    test(`shows the ?magicLink=${flag} message once`, async ({ page }) => {
       await page.goto(`http://localhost:3000/fr?magicLink=${flag}`)
 
       await expect(page.getByText(message)).toBeVisible()
@@ -80,6 +80,13 @@ test.describe('Frontend', () => {
       await expect(page.getByText(message)).not.toBeVisible()
     })
   }
+
+  test('ignores a magic-link flag it does not know', async ({ page }) => {
+    await page.goto('http://localhost:3000/fr?magicLink=__proto__')
+
+    await expect(page).toHaveURL('http://localhost:3000/fr')
+    await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
+  })
 
   test('an unknown locale 404s', async ({ page }) => {
     const response = await page.goto('http://localhost:3000/xx')
