@@ -60,6 +60,27 @@ test.describe('Frontend', () => {
     ).not.toBeVisible()
   })
 
+  for (const [flag, message] of [
+    ['expired', "Ce lien n'est plus valide"],
+    ['closed', 'Cette campagne est fermée'],
+  ]) {
+    test(`says why a ${flag} magic link did nothing, once`, async ({ page }) => {
+      await page.goto(`http://localhost:3000/fr?magicLink=${flag}`)
+
+      await expect(page.getByText(message)).toBeVisible()
+      // Stripped from the URL, so a reload or a shared link says nothing.
+      await expect(page).toHaveURL('http://localhost:3000/fr')
+      await expect(page.getByText(message)).toBeVisible()
+
+      await page.getByRole('button', { name: 'Fermer' }).click()
+      await expect(page.getByText(message)).not.toBeVisible()
+
+      await page.reload()
+      await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
+      await expect(page.getByText(message)).not.toBeVisible()
+    })
+  }
+
   test('an unknown locale 404s', async ({ page }) => {
     const response = await page.goto('http://localhost:3000/xx')
     expect(response?.status()).toBe(404)

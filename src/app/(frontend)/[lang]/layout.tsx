@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import { Big_Shoulders, Hanken_Grotesk } from 'next/font/google'
 import { notFound } from 'next/navigation'
-import React from 'react'
+import React, { Suspense } from 'react'
 
 import { Footer } from '@/components/layout/footer'
+import { MagicLinkNotice } from '@/components/layout/magic-link-notice'
 import { TopNav } from '@/components/layout/top-nav'
 import { isLocale, PUBLIC_LOCALES } from '@/lib/locale'
 import '../styles.css'
@@ -64,6 +65,9 @@ export default async function RootLayout({
       <body>
         <div className="min-h-screen bg-paper text-ink">
           <TopNav lang={lang} />
+          <Suspense>
+            <MagicLinkNotice />
+          </Suspense>
           {children}
           <Footer />
         </div>

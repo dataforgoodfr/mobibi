@@ -216,6 +216,28 @@ describe('interpellation submitting', () => {
     await expect(consumeMagicLink(req, rawToken)).rejects.toThrow()
   })
 
+  it('writes nothing when the campaign was archived after the link was issued', async () => {
+    const { rawToken } = await createMagicLink(req, {
+      email: `interpel-${run}-closed@example.com`,
+      pseudo: 'Camille',
+      lang: 'fr',
+      intent: { type: 'interpellation-submission', payload: pending() },
+    })
+    const before = await counters()
+
+    const setStatus = (status: 'active' | 'archived') =>
+      payload.update({ collection: 'interpellations', id: campaignId, data: { status } })
+    await setStatus('archived')
+    try {
+      const result = await consumeMagicLink(req, rawToken)
+
+      expect(result!.redirectTo).toBe(`/fr/${orgSlug}/${campaignSlug}?magicLink=closed`)
+      expect(await counters()).toEqual(before)
+    } finally {
+      await setStatus('active')
+    }
+  })
+
   it('a malformed intent payload is skipped rather than thrown on', () => {
     expect(readPendingSubmission(null)).toBeNull()
     expect(readPendingSubmission({ targetId: 'nope' })).toBeNull()

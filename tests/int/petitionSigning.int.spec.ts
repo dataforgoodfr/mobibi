@@ -5,7 +5,7 @@ import {
   type PayloadRequest,
   ValidationError,
 } from 'payload'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { signPetition } from '@/endpoints/signPetition'
 import { consumeMagicLink, createMagicLink } from '@/lib/magicLink'
@@ -59,6 +59,11 @@ describe('petition signing', () => {
       data: { email: `signing-${run}-a@example.com`, pseudo: 'Alex', emailVerified: true },
     })
     citizenId = citizen.id
+  })
+
+  // Even when a test fails half-way, its spy must not reach the next one.
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   afterAll(async () => {
@@ -228,21 +233,102 @@ describe('petition signing', () => {
     expect(await signatureCount()).toBe(after)
   })
 
-  it('propagates a real write failure instead of redirecting to a thank-you', async () => {
-    const email = `signing-${run}-e@example.com`
-
-    // A petition id that does not exist: the relationship validation fails,
-    // which is NOT the one-signature-per-citizen case. Redemption must throw
-    // rather than swallow it and send the citizen to `?signed=1` for a
-    // signature that was never written.
+  const signatureLink = async (suffix: string, petition = petitionId) => {
     const { rawToken } = await createMagicLink(req, {
-      email,
+      email: `signing-${run}-${suffix}@example.com`,
       pseudo: 'Alix',
       lang: 'fr',
-      intent: { type: 'petition-signature', payload: { petitionId: 99_999_999 } },
+      intent: { type: 'petition-signature', payload: { petitionId: petition } },
     })
+    return rawToken
+  }
 
-    await expect(consumeMagicLink(req, rawToken)).rejects.toThrow()
+  /** Every signature write fails with a validation error that is not a duplicate. */
+  const refuseSignatures = () => {
+    const create = payload.create.bind(payload)
+    return vi.spyOn(payload, 'create').mockImplementation((async (
+      args: Parameters<typeof create>[0],
+    ) => {
+      if (args.collection === 'petition-signatures') {
+        throw new ValidationError({ errors: [{ path: 'city', message: 'Refused.' }] })
+      }
+      return create(args)
+    }) as typeof payload.create)
+  }
+
+  it('lands on the petition, without error, for a citizen who signed in between', async () => {
+    const citizen = await newCitizen('twice')
+    const rawToken = await signatureLink('twice')
+    await createSignature(req, citizen.id, { petitionId })
+    const before = await signatureCount()
+
+    const result = await consumeMagicLink(req, rawToken)
+
+    expect(result!.redirectTo).toBe(`/fr/${orgSlug}/${petitionSlug}`)
+    expect(await signatureRows(citizen.id)).toBe(1)
+    expect(await signatureCount()).toBe(before)
+  })
+
+  it.each(['upcoming', 'archived', 'draft'] as const)(
+    'writes nothing when the petition turned %s after the link was issued',
+    async (status) => {
+      const rawToken = await signatureLink(`closed-${status}`)
+      const before = await signatureCount()
+
+      await payload.update({ collection: 'petitions', id: petitionId, data: { status } })
+      try {
+        const result = await consumeMagicLink(req, rawToken)
+
+        // A draft has no public page to land on.
+        const page = status === 'draft' ? '/fr' : `/fr/${orgSlug}/${petitionSlug}`
+        expect(result!.redirectTo).toBe(`${page}?magicLink=closed`)
+        // The email was still proven.
+        expect(result!.cookie).toContain('citizen-token=')
+        expect(await signatureRows(result!.citizen.id)).toBe(0)
+        expect(await signatureCount()).toBe(before)
+      } finally {
+        await payload.update({
+          collection: 'petitions',
+          id: petitionId,
+          data: { status: 'active' },
+        })
+      }
+    },
+  )
+
+  it('lands on the home page when the petition was deleted', async () => {
+    const gone = await payload.create({
+      collection: 'petitions',
+      data: {
+        organization: orgId,
+        slug: `${petitionSlug}-gone`,
+        status: 'active',
+        title: 'Supprimée',
+      },
+    })
+    const rawToken = await signatureLink('deleted', gone.id)
+    await payload.delete({ collection: 'petitions', id: gone.id })
+
+    const result = await consumeMagicLink(req, rawToken)
+
+    expect(result!.redirectTo).toBe('/fr?magicLink=closed')
+  })
+
+  it('propagates any other validation error instead of redirecting to a thank-you', async () => {
+    const rawToken = await signatureLink('refused')
+    refuseSignatures()
+
+    await expect(consumeMagicLink(req, rawToken)).rejects.toThrow(ValidationError)
+  })
+
+  it('does not answer already-signed to any other validation error', async () => {
+    const citizen = await newCitizen('refused-endpoint')
+    const request = await createLocalReq({ user: { ...citizen, collection: 'citizens' } }, payload)
+    request.routeParams = { id: petitionId }
+    request.json = async () => ({ lang: 'fr' })
+    refuseSignatures()
+
+    await expect(signPetition.handler(request)).rejects.toThrow(ValidationError)
   })
 
   it('a plain login link still lands on the locale home', async () => {

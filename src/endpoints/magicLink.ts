@@ -96,8 +96,8 @@ export const requestMagicLink: Endpoint = {
  * see raw JSON. Sets the session cookie on success and follows the
  * destination the intent decided (`performIntent`, in `src/lib/magicLink.ts`:
  * the locale's home for a plain login, the petition page for a signature); on
- * failure, redirects to the same locale's home with a query flag the UI can
- * read.
+ * failure, redirects to the same locale's home with `?magicLink=expired`, which
+ * `MagicLinkNotice` turns into a message.
  */
 export const verifyMagicLinkRedirect: Endpoint = {
   path: '/magic-link/verify',
