@@ -132,7 +132,23 @@ export const verifyMagicLinkPage: Endpoint = {
     if (!token || !link) return redirect(expiredURL(fallbackLang), 302)
 
     const title = COPY[link.lang][link.type]
-    const html = `<!doctype html><html lang="${link.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHTML(title)}</title></head><body style="font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;text-align:center"><h1>${escapeHTML(title)}</h1><form method="post" action="/api/citizens/magic-link/verify"><input type="hidden" name="token" value="${escapeHTML(token)}"><input type="hidden" name="lang" value="${link.lang}"><button type="submit" style="font-size:1.1rem;padding:.7rem 1.5rem;cursor:pointer">Confirmer</button></form></body></html>`
+    const html = `<!doctype html>
+<html lang="${link.lang}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>${escapeHTML(title)}</title>
+  </head>
+  <body style="font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;text-align:center">
+    <h1>${escapeHTML(title)}</h1>
+    <form method="post" action="/api/citizens/magic-link/verify">
+      <input type="hidden" name="token" value="${escapeHTML(token)}">
+      <input type="hidden" name="lang" value="${link.lang}">
+      <button type="submit" style="font-size:1.1rem;padding:.7rem 1.5rem;cursor:pointer">Confirmer</button>
+    </form>
+  </body>
+</html>`
 
     return new Response(html, {
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
