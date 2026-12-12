@@ -28,29 +28,23 @@ describe('unique petition signature migration', () => {
       db.drizzle.transaction(async (tx) => {
         const rows = async (query: ReturnType<typeof sql>) =>
           (await tx.execute(query)).rows as { id: number; signature_count: string }[]
-        const organization = (
-          await rows(
-            sql`INSERT INTO organizations (name, slug) VALUES ('Migration', ${`mig-${run}`}) RETURNING id`,
+        const insert = async (query: ReturnType<typeof sql>) =>
+          (await rows(sql`${query} RETURNING id`))[0].id
+        const organization = await insert(
+          sql`INSERT INTO organizations (name, slug) VALUES ('Migration', ${`mig-${run}`})`,
+        )
+        const petition = (slug: string, count: number) =>
+          insert(
+            sql`INSERT INTO petitions (organization_id, slug, signature_count) VALUES (${organization}, ${slug}, ${count})`,
           )
-        )[0].id
-        const petition = async (slug: string, count: number) =>
-          (
-            await rows(
-              sql`INSERT INTO petitions (organization_id, slug, signature_count) VALUES (${organization}, ${slug}, ${count}) RETURNING id`,
-            )
-          )[0].id
-        const citizen = async (name: string) =>
-          (
-            await rows(
-              sql`INSERT INTO citizens (email, pseudo) VALUES (${`${name}-${run}@example.com`}, ${name}) RETURNING id`,
-            )
-          )[0].id
-        const sign = async (petitionId: number, citizenId: number) =>
-          (
-            await rows(
-              sql`INSERT INTO petition_signatures (petition_id, citizen_id) VALUES (${petitionId}, ${citizenId}) RETURNING id`,
-            )
-          )[0].id
+        const citizen = (name: string) =>
+          insert(
+            sql`INSERT INTO citizens (email, pseudo) VALUES (${`${name}-${run}@example.com`}, ${name})`,
+          )
+        const sign = (petitionId: number, citizenId: number) =>
+          insert(
+            sql`INSERT INTO petition_signatures (petition_id, citizen_id) VALUES (${petitionId}, ${citizenId})`,
+          )
 
         await tx.execute(sql`DROP INDEX petition_citizen_idx`)
         const duplicated = await petition(`dup-${run}`, 6)
