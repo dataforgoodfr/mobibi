@@ -6,6 +6,13 @@ import {
   seedCampaignFixture,
 } from '../helpers/seedCampaign'
 
+const openAroundMe = async (page: Page) => {
+  await page.goto(
+    `http://localhost:3000/fr/${campaignFixture.orgSlug}/${campaignFixture.interpellationSlug}`,
+  )
+  await page.getByRole('button', { name: 'Autour de moi' }).click()
+}
+
 /** Picks an address in « Autour de moi »: the geocoder is faked, our own area lookup is not. */
 const pickAddress = async (page: Page, lat: number, lon: number, type = 'street') => {
   await page.route('https://data.geopf.fr/**', (route) =>
@@ -20,10 +27,7 @@ const pickAddress = async (page: Page, lat: number, lon: number, type = 'street'
       },
     }),
   )
-  await page.goto(
-    `http://localhost:3000/fr/${campaignFixture.orgSlug}/${campaignFixture.interpellationSlug}`,
-  )
-  await page.getByRole('button', { name: 'Autour de moi' }).click()
+  await openAroundMe(page)
   await page.getByLabel('Entrez votre adresse').fill('rue de test')
   await page.getByRole('button', { name: 'Adresse test' }).click()
 }
@@ -90,11 +94,7 @@ test.describe('Frontend', () => {
 
   test('does not report a failure for text the geocoder cannot parse', async ({ page }) => {
     await page.route('https://data.geopf.fr/**', (route) => route.fulfill({ status: 400 }))
-    await page.goto(
-      `http://localhost:3000/fr/${campaignFixture.orgSlug}/${campaignFixture.interpellationSlug}`,
-    )
-
-    await page.getByRole('button', { name: 'Autour de moi' }).click()
+    await openAroundMe(page)
     const answered = page.waitForResponse('https://data.geopf.fr/**')
     await page.getByLabel('Entrez votre adresse').fill('-rue de la république')
     await answered

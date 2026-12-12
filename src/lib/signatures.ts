@@ -126,10 +126,8 @@ export const createSignatureOnce = async (
     await createSignature(req, citizenId, pending)
     return true
   } catch (error) {
-    const duplicate =
-      error instanceof ValidationError &&
-      (await hasSigned(req.payload, pending.petitionId, citizenId))
-    if (!duplicate) throw error
+    if (!(error instanceof ValidationError)) throw error
+    if (!(await hasSigned(req.payload, pending.petitionId, citizenId))) throw error
     return false
   }
 }

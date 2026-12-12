@@ -20,10 +20,8 @@ export function MagicLinkNotice() {
 
   // So a reload or a shared link does not show it again.
   useEffect(() => {
-    if (!params.has('magicLink')) return
-    const rest = new URLSearchParams(params)
-    rest.delete('magicLink')
-    router.replace(rest.size ? `${pathname}?${rest}` : pathname, { scroll: false })
+    // The flag is the only parameter the redirect adds, so the bare path is the clean URL.
+    if (params.has('magicLink')) router.replace(pathname, { scroll: false })
   }, [params, pathname, router])
 
   if (!message) return null
