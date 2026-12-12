@@ -332,5 +332,5 @@ export const consumeMagicLink = async (
   const cookie = await createCitizenSession(req, citizen.id)
   const redirectTo = await performIntent(req, link.intent, citizen, lang)
 
-  return { citizen, cookie, lang: lang, redirectTo }
+  return { citizen, cookie, lang, redirectTo }
 }

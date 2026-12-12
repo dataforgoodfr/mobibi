@@ -90,14 +90,11 @@ export const requestMagicLink: Endpoint = {
   },
 }
 
-const COPY: Record<
-  Locale,
-  Record<MagicLink['intent']['type'], { title: string; button: string }>
-> = {
+const COPY: Record<Locale, Record<MagicLink['intent']['type'], string>> = {
   fr: {
-    login: { title: 'Confirme ta connexion à mobibi', button: 'Confirmer' },
-    'petition-signature': { title: 'Confirme ta signature', button: 'Confirmer' },
-    'interpellation-submission': { title: 'Confirme ton interpellation', button: 'Confirmer' },
+    login: 'Confirme ta connexion à mobibi',
+    'petition-signature': 'Confirme ta signature',
+    'interpellation-submission': 'Confirme ton interpellation',
   },
 }
 
@@ -134,8 +131,8 @@ export const verifyMagicLinkPage: Endpoint = {
     const link = token ? await peekMagicLink(req, token) : null
     if (!token || !link) return redirect(expiredURL(fallbackLang), 302)
 
-    const { title, button } = COPY[link.lang][link.type]
-    const html = `<!doctype html><html lang="${link.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHTML(title)}</title></head><body style="font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;text-align:center"><h1>${escapeHTML(title)}</h1><form method="post" action="/api/citizens/magic-link/verify"><input type="hidden" name="token" value="${escapeHTML(token)}"><input type="hidden" name="lang" value="${link.lang}"><button type="submit" style="font-size:1.1rem;padding:.7rem 1.5rem;cursor:pointer">${escapeHTML(button)}</button></form></body></html>`
+    const title = COPY[link.lang][link.type]
+    const html = `<!doctype html><html lang="${link.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHTML(title)}</title></head><body style="font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;text-align:center"><h1>${escapeHTML(title)}</h1><form method="post" action="/api/citizens/magic-link/verify"><input type="hidden" name="token" value="${escapeHTML(token)}"><input type="hidden" name="lang" value="${link.lang}"><button type="submit" style="font-size:1.1rem;padding:.7rem 1.5rem;cursor:pointer">Confirmer</button></form></body></html>`
 
     return new Response(html, {
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
