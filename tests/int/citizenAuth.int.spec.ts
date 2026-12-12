@@ -146,11 +146,16 @@ describe('magic link', () => {
     expect(docs[0].usedAt).toBeFalsy()
     expect((await citizens()).docs).toHaveLength(0)
 
-    const post = () =>
+    const post = (origin = 'http://localhost:3000') =>
       confirmMagicLink.handler({
         ...req,
+        headers: new Headers({ origin }),
         formData: async () => new URLSearchParams({ token: rawToken, lang: 'fr' }),
       } as unknown as PayloadRequest)
+    // A cross-site form post is refused and leaves the link unused.
+    expect((await post('https://evil.example')).status).toBe(403)
+    expect((await citizens()).docs).toHaveLength(0)
+
     const ok = await post()
     expect(ok.status).toBe(303)
     expect(ok.headers.get('set-cookie')).toContain('citizen-token=')

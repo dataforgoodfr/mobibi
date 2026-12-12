@@ -151,6 +151,13 @@ export const confirmMagicLink: Endpoint = {
   path: '/magic-link/verify',
   method: 'post',
   handler: async (req: PayloadRequest) => {
+    // Cookie is SameSite=Lax, so a cross-site form could otherwise sign the
+    // visitor into an attacker's account with the attacker's own token. Browsers
+    // always send Origin on a POST; refuse before the token is even read.
+    if (req.headers.get('origin') !== new URL(getServerURL()).origin) {
+      return new Response('Forbidden', { status: 403 })
+    }
+
     const form = await req.formData?.().catch(() => null)
     const token = form?.get('token')
     const lang = readLang(form?.get('lang'))
