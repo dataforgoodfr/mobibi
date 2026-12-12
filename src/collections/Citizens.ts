@@ -3,7 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { isAdmin, isAdminOrSelf } from '@/access'
 import { citizenSessionStrategy, CITIZEN_SESSION_TTL_SECONDS } from '@/lib/citizenSession'
 import { logoutCitizen } from '@/endpoints/citizenSession'
-import { requestMagicLink, verifyMagicLinkRedirect } from '@/endpoints/magicLink'
+import { confirmMagicLink, requestMagicLink, verifyMagicLinkPage } from '@/endpoints/magicLink'
 
 /**
  * Public-site accounts. Separate from `users` (the admin panel login) so the two
@@ -34,7 +34,7 @@ export const Citizens: CollectionConfig = {
     tokenExpiration: CITIZEN_SESSION_TTL_SECONDS,
     strategies: [citizenSessionStrategy],
   },
-  endpoints: [requestMagicLink, verifyMagicLinkRedirect, logoutCitizen],
+  endpoints: [requestMagicLink, verifyMagicLinkPage, confirmMagicLink, logoutCitizen],
   admin: {
     useAsTitle: 'email',
     defaultColumns: ['email', 'pseudo', 'emailVerified', 'createdAt'],

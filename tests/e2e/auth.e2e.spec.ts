@@ -9,12 +9,14 @@ const email = `e2e-auth-${run}@example.com`
 // `citizens.pseudo` is required, so this is the only name the nav ever shows —
 // no email-derived fallback any more.
 const displayName = `Sacha ${run}`
+const twiceEmail = `e2e-auth-${run}-twice@example.com`
 
 test.describe('Citizen auth', () => {
   test.afterAll(async () => {
     const payload = await getPayload({ config })
-    await payload.delete({ collection: 'citizens', where: { email: { equals: email } } })
-    await payload.delete({ collection: 'magic-links', where: { email: { equals: email } } })
+    const where = { email: { in: [email, twiceEmail] } }
+    await payload.delete({ collection: 'citizens', where })
+    await payload.delete({ collection: 'magic-links', where })
   })
 
   test('signs in via a real magic-link redirect, persists across reload, and logs out', async ({
@@ -40,9 +42,10 @@ test.describe('Citizen auth', () => {
     await expect(page.getByText('Regarde tes mails')).toBeVisible()
 
     // A plain GET navigation, exactly what clicking the link in an inbox
-    // does — `verifyMagicLinkRedirect` sets the session cookie and redirects
-    // to `/fr`.
+    // does — it only shows the confirm page; the « Confirmer » POST sets the
+    // session cookie and redirects to `/fr`.
     await page.goto(`/api/citizens/magic-link/verify?token=${devToken}&lang=fr`)
+    await page.getByRole('button', { name: 'Confirmer' }).click()
 
     // A generous timeout here: this navigation lands on a cold RSC render of
     // `TopNav` (reading the cookie via Payload's local API), and running
@@ -59,5 +62,29 @@ test.describe('Citizen auth', () => {
     await page.getByRole('button', { name: 'Se déconnecter' }).click()
     await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
     await expect(page.getByText(displayName)).not.toBeVisible()
+  })
+
+  test('a second click on « Confirmer » does not lose the sign-in', async ({ page }) => {
+    const response = await page.request.post('/api/citizens/magic-link', {
+      data: { email: twiceEmail, pseudo: `Twice ${run}`, lang: 'fr' },
+    })
+    const { devToken } = await response.json()
+    await page.goto(`/api/citizens/magic-link/verify?token=${devToken}&lang=fr`)
+
+    // Hold the POST back so the second click lands while the first is in flight.
+    let posts = 0
+    await page.route('**/api/citizens/magic-link/verify', async (route) => {
+      posts += 1
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      await route.continue().catch(() => {}) // a cancelled navigation cannot be continued
+    })
+    const box = (await page.getByRole('button', { name: 'Confirmer' }).boundingBox())!
+    const click = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await click()
+    await page.waitForTimeout(200)
+    await click()
+
+    await expect(page.getByText(`Twice ${run}`)).toBeVisible({ timeout: 15000 })
+    expect(posts).toBe(1)
   })
 })
