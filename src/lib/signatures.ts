@@ -91,7 +91,7 @@ export const readPendingSignature = (value: unknown): PendingSignature | null =>
  * for a citizen who already has a session) and by magic-link redemption
  * (`lib/magicLink.ts`, for one who didn't). A plain Local API create: the
  * one-signature-per-citizen rule (`collections/PetitionSignatures.ts`) and the
- * counter bump (`hooks/counters.ts`) are collection hooks, so both paths get
+ * counter bump (`hooks/counters.ts`) live on the collection, so both paths get
  * them for free — and a duplicate throws a `ValidationError` here, which each
  * caller handles in its own way.
  */

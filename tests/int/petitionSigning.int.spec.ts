@@ -1,6 +1,13 @@
-import { createLocalReq, getPayload, type Payload, type PayloadRequest } from 'payload'
+import {
+  createLocalReq,
+  getPayload,
+  type Payload,
+  type PayloadRequest,
+  ValidationError,
+} from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { signPetition } from '@/endpoints/signPetition'
 import { consumeMagicLink, createMagicLink } from '@/lib/magicLink'
 import { createSignature, hasSigned } from '@/lib/signatures'
 import config from '@/payload.config'
@@ -99,6 +106,66 @@ describe('petition signing', () => {
     await expect(createSignature(req, citizenId, { petitionId })).rejects.toThrow()
 
     expect(await signatureCount()).toBe(before)
+  })
+
+  /** A fresh citizen, and how many signatures they have on the petition. */
+  const newCitizen = (suffix: string) =>
+    payload.create({
+      collection: 'citizens',
+      data: { email: `signing-${run}-${suffix}@example.com`, pseudo: 'Noa', emailVerified: true },
+    })
+  const signatureRows = async (citizen: number): Promise<number> => {
+    const { totalDocs } = await payload.count({
+      collection: 'petition-signatures',
+      where: { and: [{ petition: { equals: petitionId } }, { citizen: { equals: citizen } }] },
+    })
+    return totalDocs
+  }
+
+  it('writes one row when the same citizen signs twice at the same moment', async () => {
+    const { id } = await newCitizen('race')
+    const before = await signatureCount()
+
+    // One request each, as two real HTTP requests would have.
+    const results = await Promise.allSettled([
+      createSignature(await createLocalReq({}, payload), id, { petitionId }),
+      createSignature(await createLocalReq({}, payload), id, { petitionId }),
+    ])
+
+    const failures = results.flatMap((result) =>
+      result.status === 'rejected' ? [result.reason] : [],
+    )
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toBeInstanceOf(ValidationError)
+    // The shape the database refusal has, as opposed to the hook's `citizen`.
+    expect(failures[0].data.errors[0].path).toBe('petition_id, citizen_id')
+    expect(await signatureRows(id)).toBe(1)
+    expect(await signatureCount()).toBe(before + 1)
+  })
+
+  it('answers signed and already-signed to two concurrent sign requests', async () => {
+    const citizen = await newCitizen('endpoint')
+    const before = await signatureCount()
+
+    const sign = async () => {
+      const request = await createLocalReq(
+        { user: { ...citizen, collection: 'citizens' } },
+        payload,
+      )
+      request.routeParams = { id: petitionId }
+      request.json = async () => ({ lang: 'fr' })
+      const response = await signPetition.handler(request)
+      return { code: response.status, ...(await response.json()) }
+    }
+
+    const answers = await Promise.all([sign(), sign()])
+
+    expect(answers.sort((a, b) => a.status.localeCompare(b.status))).toEqual([
+      { code: 200, status: 'already-signed' },
+      { code: 200, status: 'signed' },
+    ])
+    expect(await signatureRows(citizen.id)).toBe(1)
+    expect(await signatureCount()).toBe(before + 1)
   })
 
   it('a petition-signature magic link creates the citizen, the signature, and lands on the petition', async () => {

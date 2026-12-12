@@ -8,8 +8,8 @@ import { toId } from '@/lib/relations'
 /**
  * "Une même adresse email = une seule signature par pétition". Since a citizen is
  * keyed by a unique email, uniqueness on (petition, citizen) is the same rule.
- * Postgres has no compound unique constraint exposed through Payload, so it is
- * enforced here.
+ * The unique index below is what guarantees it; this hook only gives the clear
+ * message in the normal, non-concurrent case.
  */
 const oneSignaturePerCitizen: CollectionBeforeValidateHook = async ({
   data,
@@ -63,6 +63,9 @@ export const PetitionSignatures: CollectionConfig = {
     update: nobody,
     delete: isAdmin,
   },
+  // A concurrent duplicate gets past the hook and is refused here, as a
+  // ValidationError whose `path` is "petition_id, citizen_id" (not "citizen").
+  indexes: [{ fields: ['petition', 'citizen'], unique: true }],
   hooks: {
     beforeValidate: [oneSignaturePerCitizen],
     afterChange: [incrementSignatureCounter],
