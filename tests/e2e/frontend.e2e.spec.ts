@@ -88,6 +88,22 @@ test.describe('Frontend', () => {
     await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
   })
 
+  test('does not report a failure for text the geocoder cannot parse', async ({ page }) => {
+    await page.route('https://data.geopf.fr/**', (route) => route.fulfill({ status: 400 }))
+    await page.goto(
+      `http://localhost:3000/fr/${campaignFixture.orgSlug}/${campaignFixture.interpellationSlug}`,
+    )
+
+    await page.getByRole('button', { name: 'Autour de moi' }).click()
+    const answered = page.waitForResponse('https://data.geopf.fr/**')
+    await page.getByLabel('Entrez votre adresse').fill('-rue de la république')
+    await answered
+
+    // Time for the failure to render, were there one.
+    await page.waitForTimeout(500)
+    await expect(page.getByText('La recherche d’adresse est indisponible')).not.toBeVisible()
+  })
+
   test('an unknown locale 404s', async ({ page }) => {
     const response = await page.goto('http://localhost:3000/xx')
     expect(response?.status()).toBe(404)

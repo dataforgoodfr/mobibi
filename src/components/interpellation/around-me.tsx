@@ -44,6 +44,8 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
           `${GEOCODER}?${new URLSearchParams({ q: text, autocomplete: '1', limit: '5' })}`,
           { signal: controller.signal },
         )
+        // 400 = text the geocoder cannot parse (« -rue »), not an outage.
+        if (res.status === 400) return setResults([])
         if (!res.ok) throw new Error(String(res.status))
         const { features } = await res.json()
         setResults(
