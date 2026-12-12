@@ -22,6 +22,16 @@ describe('GET /api/areas/lookup', () => {
     expect(areas[0].code).toMatch(/^fr-circo:2A-0\d$/)
   })
 
+  it('pads department numbers to two digits', async () => {
+    const { areas } = await (await lookup('lat=46.2052&lon=5.2258')).json() // Bourg-en-Bresse
+    expect(areas[0].code).toBe('fr-circo:01-01')
+  })
+
+  it('keeps three-digit overseas department numbers', async () => {
+    const { areas } = await (await lookup('lat=16.2411&lon=-61.5333')).json() // Pointe-à-Pitre
+    expect(areas[0].code).toBe('fr-circo:971-01')
+  })
+
   it('answers 200 with no area at sea', async () => {
     const res = await lookup('lat=45&lon=-20')
     expect(res.status).toBe(200)

@@ -122,6 +122,8 @@ export async function seedCampaignFixture(): Promise<void> {
       lastName: `Dupont ${run}`,
       role: 'Sénatrice',
       politicalGroup: 'UC',
+      // Grenoble's circonscription, for the « Autour de moi » tests.
+      area: 'fr-circo:38-01',
       // One channel only: the interpeller modal skips its channel step here,
       // and the feedback field gives the declaration form something to snapshot.
       channels: [

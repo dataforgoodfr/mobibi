@@ -36,17 +36,16 @@ export const inside = (rings: Ring[], lon: number, lat: number): boolean => {
   return odd
 }
 
-/** `000038-01` → `fr-circo:38-01`, `00002A-01` → `fr-circo:2A-01`. */
-const circoCode = (idCirco: string) => `fr-circo:${idCirco.replace(/^0+/, '')}`
+/** `000001-01` → `fr-circo:01-01`, `00002A-01` → `fr-circo:2A-01`, `000971-01` → `fr-circo:971-01`. */
+const circoCode = (idCirco: string) => `fr-circo:${idCirco.replace(/^0+(?=\w{2,3}-)/, '')}`
 
 /** Every area containing the point. Empty at sea / outside the covered territory. */
 export async function findAreas(lat: number, lon: number): Promise<Area[]> {
   const features = await load()
   return features
     .filter(({ geometry: g }) =>
-      g.type === 'Polygon'
-        ? inside(g.coordinates, lon, lat)
-        : g.coordinates.some((polygon) => inside(polygon, lon, lat)),
+      // A MultiPolygon's parts do not overlap, so even-odd holds over all their rings together.
+      inside(g.type === 'Polygon' ? g.coordinates : g.coordinates.flat(), lon, lat),
     )
     .map(({ properties }) => ({ code: circoCode(properties.id_circo), label: properties.label }))
 }

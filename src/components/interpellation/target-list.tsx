@@ -43,14 +43,20 @@ export function TargetList({
   const [sort, setSort] = useState<Sort>('moins')
   const [around, setAround] = useState<AroundMeState>({ status: 'idle' })
 
-  const filtered = useMemo(() => {
+  // The address tab narrows the list first, so the empty state can tell « no élu·e here » from « no such name ».
+  const nearby = useMemo(
+    () =>
+      sort !== 'autour'
+        ? targets
+        : targets.filter(
+            (target) => around.status === 'done' && around.areas.includes(target.area ?? ''),
+          ),
+    [targets, sort, around],
+  )
+
+  const sorted = useMemo(() => {
     const q = query.toLowerCase()
-    return targets
-      .filter(
-        (target) =>
-          sort !== 'autour' ||
-          (around.status === 'done' && around.areas.includes(target.area ?? '')),
-      )
+    return nearby
       .filter((target) =>
         [target.fullName, target.politicalGroup, target.district, target.role]
           .filter(Boolean)
@@ -58,17 +64,12 @@ export function TargetList({
           .toLowerCase()
           .includes(q),
       )
-  }, [targets, query, sort, around])
-
-  const sorted = useMemo(
-    () =>
-      [...filtered].sort((a, b) =>
+      .sort((a, b) =>
         sort === 'plus'
           ? b.submissionCount - a.submissionCount
           : a.submissionCount - b.submissionCount,
-      ),
-    [filtered, sort],
-  )
+      )
+  }, [nearby, query, sort])
 
   return (
     <section className="mx-auto max-w-[var(--container-max)] px-6 pt-[var(--section-y)]">
@@ -129,7 +130,7 @@ export function TargetList({
         ) : null
       ) : sorted.length === 0 ? (
         <p className="py-16 text-center font-semibold text-ink-60">
-          {sort !== 'autour'
+          {sort !== 'autour' || nearby.length > 0
             ? `Personne ne correspond à « ${query} ».`
             : around.status === 'done' && around.municipality
               ? MUNICIPALITY_HINT // a commune's centre point often misses the right circonscription

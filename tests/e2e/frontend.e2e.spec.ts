@@ -1,10 +1,32 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 import {
   campaignFixture,
   cleanupCampaignFixture,
   seedCampaignFixture,
 } from '../helpers/seedCampaign'
+
+/** Picks an address in « Autour de moi »: the geocoder is faked, our own area lookup is not. */
+const pickAddress = async (page: Page, lat: number, lon: number) => {
+  await page.route('https://data.geopf.fr/**', (route) =>
+    route.fulfill({
+      json: {
+        features: [
+          {
+            properties: { label: 'Adresse test', type: 'street' },
+            geometry: { coordinates: [lon, lat] },
+          },
+        ],
+      },
+    }),
+  )
+  await page.goto(
+    `http://localhost:3000/fr/${campaignFixture.orgSlug}/${campaignFixture.interpellationSlug}`,
+  )
+  await page.getByRole('button', { name: 'Autour de moi' }).click()
+  await page.getByLabel('Entrez votre adresse').fill('rue de test')
+  await page.getByRole('button', { name: 'Adresse test' }).click()
+}
 
 test.describe('Frontend', () => {
   test.beforeAll(async () => {
@@ -62,6 +84,27 @@ test.describe('Frontend', () => {
 
     await expect(page.getByText(campaignFixture.targetOneName)).toBeVisible()
     await expect(page.getByText(campaignFixture.targetTwoName)).not.toBeVisible()
+  })
+
+  test('a name search that misses under « Autour de moi » says no name matches', async ({
+    page,
+  }) => {
+    await pickAddress(page, 45.1885, 5.7245) // Grenoble
+    await expect(page.getByText(campaignFixture.targetOneName)).toBeVisible()
+    await expect(page.getByText(campaignFixture.targetTwoName)).not.toBeVisible()
+
+    await page.getByLabel('Chercher une cible par nom, groupe ou département').fill('zzz')
+
+    await expect(page.getByText('Personne ne correspond à « zzz ».')).toBeVisible()
+    await expect(page.getByText('ne vous représente')).not.toBeVisible()
+  })
+
+  test('« Autour de moi » says so when no élu·e represents the address', async ({ page }) => {
+    await pickAddress(page, 48.8617, 2.3184) // Paris, nobody in the fixture
+
+    await expect(
+      page.getByText('Aucun·e élu·e de cette campagne ne vous représente.'),
+    ).toBeVisible()
   })
 
   test('toggling "Plus sollicité·es" reverses the target order', async ({ page }) => {
