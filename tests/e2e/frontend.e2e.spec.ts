@@ -121,6 +121,7 @@ test.describe('Frontend', () => {
     await page.goto(
       `http://localhost:3000/api/citizens/magic-link/verify?token=${devToken}&lang=fr`,
     )
+    await page.getByRole('button', { name: 'Confirmer' }).click()
 
     // Redirected back to the campaign, target two's counter now moved.
     await expect(page).toHaveURL(campaignURL)
@@ -217,6 +218,7 @@ test.describe('Frontend', () => {
     await page.goto(
       `http://localhost:3000/api/citizens/magic-link/verify?token=${devToken}&lang=fr`,
     )
+    await page.getByRole('button', { name: 'Confirmer' }).click()
 
     // Redirected back to the plain petition URL — no « just signed » flag,
     // the page derives the whole confirmation from the signature itself.

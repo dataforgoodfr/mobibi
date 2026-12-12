@@ -246,6 +246,33 @@ const performIntent = async (
   }
 }
 
+/** The link a raw token points at, only if it is still redeemable. Writes nothing. */
+const findUsableLink = async (req: PayloadRequest, rawToken: string) => {
+  const { docs } = await req.payload.find({
+    collection: 'magic-links',
+    where: { tokenHash: { equals: hashToken(rawToken) } },
+    limit: 1,
+    req,
+  })
+  const link = docs[0]
+  return link && !link.usedAt && new Date(link.expiresAt) >= new Date() ? link : null
+}
+
+/**
+ * What the confirm page needs to show, for a token that can still be redeemed
+ * (`null` otherwise). Strictly read-only: a mail scanner opening the emailed
+ * URL must not consume it — only `consumeMagicLink`, behind a POST, may.
+ */
+export const peekMagicLink = async (
+  req: PayloadRequest,
+  rawToken: string,
+): Promise<{ type: MagicLink['intent']['type']; lang: Locale } | null> => {
+  const link = await findUsableLink(req, rawToken)
+  return link
+    ? { type: link.intent.type, lang: pendingLoginPayload(link.intent).lang ?? 'fr' }
+    : null
+}
+
 /**
  * Redeems a raw token: validates it, claims it (single-use), finds-or-creates
  * the citizen, establishes a session, and performs whatever action the link
@@ -258,16 +285,9 @@ export const consumeMagicLink = async (
   rawToken: string,
 ): Promise<{ citizen: Citizen; cookie: string; lang: Locale; redirectTo: string } | null> => {
   const { payload } = req
-  const tokenHash = hashToken(rawToken)
 
-  const { docs } = await payload.find({
-    collection: 'magic-links',
-    where: { tokenHash: { equals: tokenHash } },
-    limit: 1,
-    req,
-  })
-  const link = docs[0]
-  if (!link || link.usedAt || new Date(link.expiresAt) < new Date()) return null
+  const link = await findUsableLink(req, rawToken)
+  if (!link) return null
 
   // The atomic claim is the fix for the race above. Whoever loses it stops here.
   if (!(await claimMagicLink(req, link.id))) return null
