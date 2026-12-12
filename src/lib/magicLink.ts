@@ -7,7 +7,7 @@ import { campaignPath } from '@/lib/campaigns'
 import { createCitizenSession } from '@/lib/citizenSession'
 import { getDb } from '@/lib/db'
 import { isLocale, type Locale } from '@/lib/locale'
-import { createSignatureOnce, readPendingSignature } from '@/lib/signatures'
+import { createSignatureOnce, hasSigned, readPendingSignature } from '@/lib/signatures'
 import { createSubmission, readPendingSubmission } from '@/lib/submissions'
 import type { Citizen, MagicLink } from '@/payload-types'
 
@@ -173,13 +173,16 @@ const claimMagicLink = async (req: PayloadRequest, id: number | string): Promise
  * which is what keeps this from being an open redirect.
  *
  * A missing or draft campaign has no public page, so those land on the home.
+ * `?magicLink=…` says why nothing was written: `closed`, or whatever `write`
+ * returns. A closed campaign is not flagged if the action is `alreadyDone`.
  */
 const writeIfActive = async (
   req: PayloadRequest,
   collection: 'petitions' | 'interpellations',
   id: number,
   lang: Locale,
-  write: () => Promise<unknown>,
+  write: () => Promise<'gone' | void>,
+  alreadyDone?: () => Promise<boolean>,
 ): Promise<string> => {
   // `disableErrors` turns only « not found » into `null`: any other failure must
   // throw, not read as « closed ».
@@ -197,10 +200,12 @@ const writeIfActive = async (
       ? campaignPath(lang, organization.slug, campaign.slug)
       : `/${lang}`
 
-  if (campaign?.status !== 'active') return `${path}?magicLink=closed`
+  if (campaign?.status !== 'active') {
+    return (await alreadyDone?.()) ? path : `${path}?magicLink=closed`
+  }
 
-  await write()
-  return path
+  const flag = await write()
+  return flag ? `${path}?magicLink=${flag}` : path
 }
 
 /**
@@ -233,8 +238,15 @@ const performIntent = async (
       // Already signed (from another device, since this link was requested) is
       // fine: the page shows the signed state itself. Any other failure must
       // propagate rather than land on a « merci » page with nothing written.
-      return writeIfActive(req, 'petitions', pending.petitionId, lang, () =>
-        createSignatureOnce(req, citizen.id, pending),
+      return writeIfActive(
+        req,
+        'petitions',
+        pending.petitionId,
+        lang,
+        async () => {
+          await createSignatureOnce(req, citizen.id, pending)
+        },
+        () => hasSigned(req.payload, pending.petitionId, citizen.id),
       )
     }
 
@@ -245,9 +257,19 @@ const performIntent = async (
       // Nothing swallowed here, unlike the signature arm above: repeat
       // submissions for the same (citizen, target, channel) are legal, so
       // there is no duplicate rule to forgive — any error is a real one.
-      return writeIfActive(req, 'interpellations', pending.campaignId, lang, () =>
-        createSubmission(req, citizen.id, pending),
-      )
+      return writeIfActive(req, 'interpellations', pending.campaignId, lang, async () => {
+        // Deletable while the link is pending: only a submission blocks it.
+        const target = await req.payload.findByID({
+          collection: 'campaign-targets',
+          id: pending.targetId,
+          depth: 0,
+          disableErrors: true,
+          req,
+        })
+        if (!target) return 'gone'
+
+        await createSubmission(req, citizen.id, pending)
+      })
     }
 
     default:

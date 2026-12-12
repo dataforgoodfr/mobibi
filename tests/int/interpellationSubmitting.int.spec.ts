@@ -1,4 +1,10 @@
-import { createLocalReq, getPayload, type Payload, type PayloadRequest } from 'payload'
+import {
+  createLocalReq,
+  getPayload,
+  type Payload,
+  type PayloadRequest,
+  ValidationError,
+} from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { consumeMagicLink, createMagicLink } from '@/lib/magicLink'
@@ -200,20 +206,16 @@ describe('interpellation submitting', () => {
   it('propagates a real write failure instead of redirecting to a thank-you', async () => {
     const email = `interpel-${run}-d@example.com`
 
-    // A target id that does not exist: the relationship validation fails.
-    // Redemption must throw rather than send the citizen to a « merci » page
-    // for a submission that was never written.
+    // An empty channel type is refused on write. Redemption must throw rather than
+    // send the citizen to a « merci » page for a submission that was never written.
     const { rawToken } = await createMagicLink(req, {
       email,
       pseudo: 'Alix',
       lang: 'fr',
-      intent: {
-        type: 'interpellation-submission',
-        payload: { ...pending(), targetId: 99_999_999 },
-      },
+      intent: { type: 'interpellation-submission', payload: { ...pending(), channelType: '' } },
     })
 
-    await expect(consumeMagicLink(req, rawToken)).rejects.toThrow()
+    await expect(consumeMagicLink(req, rawToken)).rejects.toThrow(ValidationError)
   })
 
   it('writes nothing when the campaign was archived after the link was issued', async () => {
@@ -236,6 +238,36 @@ describe('interpellation submitting', () => {
     } finally {
       await setStatus('active')
     }
+  })
+
+  it('writes nothing when the target was deleted after the link was issued', async () => {
+    const gone = await payload.create({
+      collection: 'campaign-targets',
+      data: {
+        campaign: campaignId,
+        firstName: 'Sam',
+        lastName: 'Parti',
+        role: 'Sénateur',
+        channels: [{ type: 'email', value: 'sam@example.com' }],
+      },
+    })
+    const { rawToken } = await createMagicLink(req, {
+      email: `interpel-${run}-gone@example.com`,
+      pseudo: 'Camille',
+      lang: 'fr',
+      intent: {
+        type: 'interpellation-submission',
+        payload: { ...pending(), targetId: gone.id, channelId: gone.channels![0].id },
+      },
+    })
+    await payload.delete({ collection: 'campaign-targets', id: gone.id })
+    const before = await counters()
+
+    const result = await consumeMagicLink(req, rawToken)
+
+    expect(result!.redirectTo).toBe(`/fr/${orgSlug}/${campaignSlug}?magicLink=gone`)
+    expect(result!.cookie).toContain('citizen-token=')
+    expect(await counters()).toEqual(before)
   })
 
   it('a malformed intent payload is skipped rather than thrown on', () => {

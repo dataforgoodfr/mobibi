@@ -66,7 +66,8 @@ test.describe('Frontend', () => {
 
   for (const [flag, message] of [
     ['expired', "Ce lien n'est plus valide"],
-    ['closed', 'Cette campagne est fermée'],
+    ['closed', "Cette campagne n'est pas ouverte"],
+    ['gone', 'La personne à interpeller ne fait plus partie'],
   ]) {
     test(`shows the ?magicLink=${flag} message once`, async ({ page }) => {
       await page.goto(`http://localhost:3000/fr?magicLink=${flag}`)
@@ -84,6 +85,22 @@ test.describe('Frontend', () => {
       await expect(page.getByText(message)).not.toBeVisible()
     })
   }
+
+  test('does not carry the magic-link message to another page', async ({ page }) => {
+    await page.goto('http://localhost:3000/fr?magicLink=closed')
+    const message = page.getByText("Cette campagne n'est pas ouverte")
+    await expect(message).toBeVisible()
+    await expect(page).toHaveURL('http://localhost:3000/fr')
+
+    // Client-side navigation: a full load would drop the message whatever the code does.
+    await page.locator(`a[href$="${campaignFixture.interpellationSlug}"]`).first().click()
+    await expect(page.getByRole('button', { name: 'Autour de moi' })).toBeVisible()
+    await expect(message).not.toBeVisible()
+
+    await page.goBack()
+    await expect(page).toHaveURL('http://localhost:3000/fr')
+    await expect(message).not.toBeVisible()
+  })
 
   test('ignores a magic-link flag it does not know', async ({ page }) => {
     await page.goto('http://localhost:3000/fr?magicLink=__proto__')

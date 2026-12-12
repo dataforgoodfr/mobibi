@@ -7,13 +7,22 @@ import { useEffect, useState } from 'react'
 // A `Map`, not an object: the key comes from the URL, and `__proto__` must miss.
 const MESSAGES = new Map([
   ['expired', "Ce lien n'est plus valide. Recommence pour en recevoir un nouveau."],
-  ['closed', "Cette campagne est fermée, ta participation n'a pas été enregistrée."],
+  ['closed', "Cette campagne n'est pas ouverte, ta participation n'a pas été enregistrée."],
+  [
+    'gone',
+    "La personne à interpeller ne fait plus partie de la campagne, ta participation n'a pas été enregistrée.",
+  ],
 ])
 
 /** Says why a magic link did not do what it promised (`?magicLink=…`). */
 export function MagicLinkNotice() {
-  const params = useSearchParams()
   const pathname = usePathname()
+  // Keyed: the layout survives navigation, the message must not follow to another page.
+  return <Notice key={pathname} pathname={pathname} />
+}
+
+function Notice({ pathname }: { pathname: string }) {
+  const params = useSearchParams()
   const router = useRouter()
   // Read once: the flag is stripped from the URL below, the message must stay.
   const [message, setMessage] = useState(() => MESSAGES.get(params.get('magicLink') ?? ''))

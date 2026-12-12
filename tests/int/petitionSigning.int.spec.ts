@@ -256,6 +256,21 @@ describe('petition signing', () => {
     }) as typeof payload.create)
   }
 
+  /** Runs `run` with the shared petition in `status`, then reopens it. */
+  const whileStatus = async (
+    status: 'upcoming' | 'archived' | 'draft',
+    run: () => Promise<void>,
+  ) => {
+    const set = (next: typeof status | 'active') =>
+      payload.update({ collection: 'petitions', id: petitionId, data: { status: next } })
+    await set(status)
+    try {
+      await run()
+    } finally {
+      await set('active')
+    }
+  }
+
   it('lands on the petition, without error, for a citizen who signed in between', async () => {
     const citizen = await newCitizen('twice')
     const rawToken = await signatureLink('twice')
@@ -269,14 +284,25 @@ describe('petition signing', () => {
     expect(await signatureCount()).toBe(before)
   })
 
+  it('does not flag a closed petition for a citizen who had already signed it', async () => {
+    const citizen = await newCitizen('signed-closed')
+    const rawToken = await signatureLink('signed-closed')
+    await createSignature(req, citizen.id, { petitionId })
+
+    await whileStatus('archived', async () => {
+      const result = await consumeMagicLink(req, rawToken)
+
+      expect(result!.redirectTo).toBe(`/fr/${orgSlug}/${petitionSlug}`)
+    })
+  })
+
   it.each(['upcoming', 'archived', 'draft'] as const)(
     'writes nothing when the petition turned %s after the link was issued',
     async (status) => {
       const rawToken = await signatureLink(`closed-${status}`)
       const before = await signatureCount()
 
-      await payload.update({ collection: 'petitions', id: petitionId, data: { status } })
-      try {
+      await whileStatus(status, async () => {
         const result = await consumeMagicLink(req, rawToken)
 
         // A draft has no public page to land on.
@@ -286,13 +312,7 @@ describe('petition signing', () => {
         expect(result!.cookie).toContain('citizen-token=')
         expect(await signatureRows(result!.citizen.id)).toBe(0)
         expect(await signatureCount()).toBe(before)
-      } finally {
-        await payload.update({
-          collection: 'petitions',
-          id: petitionId,
-          data: { status: 'active' },
-        })
-      }
+      })
     },
   )
 
