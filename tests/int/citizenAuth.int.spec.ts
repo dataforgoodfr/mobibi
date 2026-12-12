@@ -135,7 +135,7 @@ describe('magic link', () => {
 
     // A mail scanner's visit.
     const url = `http://localhost/api/citizens/magic-link/verify?token=${rawToken}&lang=fr`
-    const page = await verifyMagicLinkPage.handler(Object.assign(req, { url }))
+    const page = await verifyMagicLinkPage.handler({ ...req, url } as PayloadRequest)
     expect(page.status).toBe(200)
     expect(await page.text()).toContain('Confirmer')
     expect(page.headers.get('set-cookie')).toBeNull()
@@ -147,11 +147,10 @@ describe('magic link', () => {
     expect((await citizens()).docs).toHaveLength(0)
 
     const post = () =>
-      confirmMagicLink.handler(
-        Object.assign(req, {
-          formData: async () => new URLSearchParams({ token: rawToken, lang: 'fr' }) as never,
-        }),
-      )
+      confirmMagicLink.handler({
+        ...req,
+        formData: async () => new URLSearchParams({ token: rawToken, lang: 'fr' }),
+      } as unknown as PayloadRequest)
     const ok = await post()
     expect(ok.status).toBe(303)
     expect(ok.headers.get('set-cookie')).toContain('citizen-token=')
@@ -163,7 +162,7 @@ describe('magic link', () => {
     const again = await post()
     expect(again.headers.get('location')).toContain('/fr?magicLink=expired')
     expect(again.headers.get('set-cookie')).toBeNull()
-    const gone = await verifyMagicLinkPage.handler(Object.assign(req, { url }))
+    const gone = await verifyMagicLinkPage.handler({ ...req, url } as PayloadRequest)
     expect(gone.status).toBe(302)
   })
 })

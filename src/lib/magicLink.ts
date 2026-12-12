@@ -81,15 +81,15 @@ export const getServerURL = (): string =>
 const EMAIL_COPY: Record<MagicLink['intent']['type'], { subject: string; lead: string }> = {
   login: {
     subject: 'Ton lien de connexion mobibi',
-    lead: 'Clique sur ce lien pour te connecter à mobibi',
+    lead: 'Ouvre ce lien puis clique sur « Confirmer » pour te connecter à mobibi',
   },
   'petition-signature': {
     subject: 'Confirme ta signature',
-    lead: 'Clique sur ce lien pour confirmer ta signature',
+    lead: 'Ouvre ce lien puis clique sur « Confirmer » pour valider ta signature',
   },
   'interpellation-submission': {
     subject: 'Confirme ton interpellation',
-    lead: 'Clique sur ce lien pour confirmer ton interpellation',
+    lead: 'Ouvre ce lien puis clique sur « Confirmer » pour valider ton interpellation',
   },
 }
 
@@ -136,13 +136,13 @@ export const sendMagicLink = async (
  * Every intent type carries them — they are supplied at request time and only
  * consumed at redemption time, whatever the pending action is.
  */
-const pendingLoginPayload = (intent: MagicLink['intent']): { pseudo?: string; lang?: Locale } => {
+const pendingLoginPayload = (intent: MagicLink['intent']): { pseudo?: string; lang: Locale } => {
   const value = intent.payload
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { lang: 'fr' }
   const record = value as Record<string, unknown>
   return {
     pseudo: typeof record.pseudo === 'string' ? record.pseudo : undefined,
-    lang: typeof record.lang === 'string' && isLocale(record.lang) ? record.lang : undefined,
+    lang: typeof record.lang === 'string' && isLocale(record.lang) ? record.lang : 'fr',
   }
 }
 
@@ -268,9 +268,7 @@ export const peekMagicLink = async (
   rawToken: string,
 ): Promise<{ type: MagicLink['intent']['type']; lang: Locale } | null> => {
   const link = await findUsableLink(req, rawToken)
-  return link
-    ? { type: link.intent.type, lang: pendingLoginPayload(link.intent).lang ?? 'fr' }
-    : null
+  return link ? { type: link.intent.type, lang: pendingLoginPayload(link.intent).lang } : null
 }
 
 /**
@@ -332,8 +330,7 @@ export const consumeMagicLink = async (
   }
 
   const cookie = await createCitizenSession(req, citizen.id)
-  const resolvedLang = lang ?? 'fr'
-  const redirectTo = await performIntent(req, link.intent, citizen, resolvedLang)
+  const redirectTo = await performIntent(req, link.intent, citizen, lang)
 
-  return { citizen, cookie, lang: resolvedLang, redirectTo }
+  return { citizen, cookie, lang: lang, redirectTo }
 }
