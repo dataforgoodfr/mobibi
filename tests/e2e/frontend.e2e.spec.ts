@@ -133,6 +133,20 @@ test.describe('Frontend', () => {
     await expect(page.getByText('Aucune adresse trouvée.')).toBeVisible()
   })
 
+  test('« Autour de moi » drops leading punctuation the geocoder rejects', async ({ page }) => {
+    await page.route('https://data.geopf.fr/**', (route) =>
+      route.fulfill({ json: { features: [] } }),
+    )
+    await page.goto(
+      `http://localhost:3000/fr/${campaignFixture.orgSlug}/${campaignFixture.interpellationSlug}`,
+    )
+    await page.getByRole('button', { name: 'Autour de moi' }).click()
+    const sent = page.waitForRequest('https://data.geopf.fr/**')
+    await page.getByLabel('Entrez votre adresse').fill('«- rue de test')
+
+    expect(new URL((await sent).url()).searchParams.get('q')).toBe('rue de test')
+  })
+
   test('« Autour de moi » reports a failed area lookup', async ({ page }) => {
     await page.route('**/api/areas/lookup**', (route) => route.fulfill({ status: 500 }))
     await pickAddress(page, 45.1885, 5.7245)

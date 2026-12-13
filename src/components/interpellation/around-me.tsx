@@ -31,7 +31,9 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
   useEffect(() => () => lookup.current?.abort(), [])
 
   // Derived rather than cleared in the effect: stale suggestions just stop showing.
-  const searching = query.trim().length >= 3 && picked?.label !== query
+  // The geocoder answers 400 to text that does not start with a letter or a number.
+  const text = query.replace(/^[^\p{L}\p{N}]+/u, '').trimEnd()
+  const searching = text.length >= 3 && picked?.label !== query
 
   useEffect(() => {
     if (!searching) return
@@ -39,7 +41,7 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `${GEOCODER}?${new URLSearchParams({ q: query.trim(), autocomplete: '1', limit: '5' })}`,
+          `${GEOCODER}?${new URLSearchParams({ q: text, autocomplete: '1', limit: '5' })}`,
           { signal: controller.signal },
         )
         if (!res.ok) throw new Error(String(res.status))
@@ -61,7 +63,7 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
       clearTimeout(timer)
       controller.abort()
     }
-  }, [query, searching])
+  }, [text, searching])
 
   async function pick(suggestion: Suggestion) {
     setPicked(suggestion)
@@ -103,6 +105,7 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
         id="around-me-address"
         type="text"
         autoComplete="off"
+        maxLength={200} // the geocoder's limit
         value={query}
         onChange={(event) => {
           setQuery(event.target.value)
