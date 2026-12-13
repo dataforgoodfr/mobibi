@@ -3,6 +3,7 @@ import { APIError, ValidationError } from 'payload'
 
 import { issueMagicLink, readJsonBody, readLang } from '@/endpoints/magicLink'
 import { snapshotAnswers } from '@/lib/answers'
+import { ANSWER_TOO_LONG_ERROR, MAX_CITY_LENGTH } from '@/lib/limits'
 import { createSignature, type PendingSignature } from '@/lib/signatures'
 
 /**
@@ -48,11 +49,20 @@ export const signPetition: Endpoint = {
       )
     }
 
-    const pending: PendingSignature = {
-      petitionId: petition.id,
-      city: typeof body.city === 'string' ? body.city.trim() || undefined : undefined,
-      responses: snapshotAnswers(petition.additionalFields, body.responses),
+    const city = typeof body.city === 'string' ? body.city.trim() || undefined : undefined
+    if (city && city.length > MAX_CITY_LENGTH) {
+      return Response.json(
+        { error: `Le nom de ville est trop long (${MAX_CITY_LENGTH} caractères maximum).` },
+        { status: 400 },
+      )
     }
+
+    const responses = snapshotAnswers(petition.additionalFields, body.responses)
+    if (responses === null) {
+      return Response.json({ error: ANSWER_TOO_LONG_ERROR }, { status: 400 })
+    }
+
+    const pending: PendingSignature = { petitionId: petition.id, city, responses }
 
     // Signed in: the account already carries a pseudo (`citizens.pseudo` is
     // required), so nothing about the identity is submitted here — only the

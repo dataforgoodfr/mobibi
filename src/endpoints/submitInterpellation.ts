@@ -3,6 +3,7 @@ import { APIError } from 'payload'
 
 import { issueMagicLink, readJsonBody, readLang } from '@/endpoints/magicLink'
 import { snapshotAnswers } from '@/lib/answers'
+import { ANSWER_TOO_LONG_ERROR } from '@/lib/limits'
 import { createSubmission, type PendingSubmission } from '@/lib/submissions'
 
 /**
@@ -70,6 +71,11 @@ export const submitInterpellation: Endpoint = {
       )
     }
 
+    const feedback = snapshotAnswers(channel.feedbackFields, body.feedback)
+    if (feedback === null) {
+      return Response.json({ error: ANSWER_TOO_LONG_ERROR }, { status: 400 })
+    }
+
     const pending: PendingSubmission = {
       targetId: target.id,
       campaignId,
@@ -77,7 +83,7 @@ export const submitInterpellation: Endpoint = {
       // Snapshot: the association may edit or remove the channel afterwards,
       // and the record must still say how the citizen made contact.
       channelType: channel.type,
-      feedback: snapshotAnswers(channel.feedbackFields, body.feedback),
+      feedback,
     }
 
     if (req.user?.collection === 'citizens') {

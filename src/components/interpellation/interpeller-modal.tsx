@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog'
 import type { ChannelType } from '@/fields/channels'
 import type { CitizenIdentity } from '@/lib/citizenSession'
+import { MAX_ANSWER_LENGTH, MAX_PSEUDO_LENGTH } from '@/lib/limits'
 import type { Locale } from '@/lib/locale'
 import type { ResolvedChannel, ResolvedTarget } from '@/lib/resolveTarget'
 
@@ -315,6 +316,7 @@ export function InterpellerModal({
                     hint="(affiché publiquement)"
                     type="text"
                     required
+                    maxLength={MAX_PSEUDO_LENGTH}
                     value={pseudo}
                     onChange={(event) => setPseudo(event.target.value)}
                     placeholder="Comment t'appeler"
@@ -327,6 +329,7 @@ export function InterpellerModal({
                   key={field.index}
                   label={field.label}
                   hint="(optionnel)"
+                  maxLength={MAX_ANSWER_LENGTH}
                   value={answers[field.index] ?? ''}
                   onChange={(event) =>
                     setAnswers((current) => ({ ...current, [field.index]: event.target.value }))

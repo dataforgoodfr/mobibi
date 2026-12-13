@@ -3,6 +3,7 @@ import { ValidationError } from 'payload'
 
 import { isAdmin, nobody } from '@/access'
 import { decrementSignatureCounter, incrementSignatureCounter } from '@/hooks/counters'
+import { MAX_ANSWER_LENGTH, MAX_CITY_LENGTH } from '@/lib/limits'
 import { toId } from '@/lib/relations'
 
 /**
@@ -86,6 +87,7 @@ export const PetitionSignatures: CollectionConfig = {
     {
       name: 'city',
       type: 'text',
+      maxLength: MAX_CITY_LENGTH,
       admin: {
         description: 'Optional, shown on the public signature list. Asked on the signing form.',
       },
@@ -105,6 +107,7 @@ export const PetitionSignatures: CollectionConfig = {
         {
           name: 'value',
           type: 'textarea',
+          maxLength: MAX_ANSWER_LENGTH,
         },
       ],
     },

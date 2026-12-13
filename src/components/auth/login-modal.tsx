@@ -13,6 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { MAX_PSEUDO_LENGTH } from '@/lib/limits'
 import type { Locale } from '@/lib/locale'
 
 type Step = 'form' | 'sent'
@@ -99,6 +100,7 @@ export function LoginModal({ lang }: { lang: Locale }) {
                   hint="Affiché publiquement"
                   type="text"
                   required
+                  maxLength={MAX_PSEUDO_LENGTH}
                   value={pseudo}
                   onChange={(event) => setPseudo(event.target.value)}
                   placeholder="Comment tu veux qu'on t'appelle ?"

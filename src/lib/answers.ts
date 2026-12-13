@@ -1,3 +1,5 @@
+import { MAX_ANSWER_LENGTH } from '@/lib/limits'
+
 export type Answer = { label: string; value?: string }
 
 /**
@@ -11,22 +13,32 @@ export type Answer = { label: string; value?: string }
  * `index` is the position in the RAW field array — the same convention
  * `resolveAdditionalFields` (`src/lib/campaigns.ts`) and `resolveTarget`
  * (`src/lib/resolveTarget.ts`) emit when they build the forms. They have to agree.
+ *
+ * One answer per field, the last one winning. Returns `null` when an answer is
+ * over `MAX_ANSWER_LENGTH`: the caller rejects the whole request.
  */
 export const snapshotAnswers = (
   fields: { label?: string | null }[] | null | undefined,
   raw: unknown,
-): Answer[] | undefined => {
+): Answer[] | null | undefined => {
   if (!Array.isArray(raw)) return undefined
 
-  const answers = raw.flatMap((entry) => {
-    if (!entry || typeof entry !== 'object') return []
+  // Keyed by field index, so a repeated index cannot add a second row.
+  const answers: Answer[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue
     const { index, value } = entry as Record<string, unknown>
-    const label = fields?.[Number(index)]?.label
-    if (!label || typeof value !== 'string' || !value.trim()) return []
-    return [{ label, value: value.trim() }]
-  })
+    if (typeof index !== 'number' || typeof value !== 'string') continue
+    const label = fields?.[index]?.label
+    const trimmed = value.trim()
+    if (!label || !trimmed) continue
+    if (trimmed.length > MAX_ANSWER_LENGTH) return null
+    answers[index] = { label, value: trimmed }
+  }
 
-  return answers.length > 0 ? answers : undefined
+  // `filter` skips the holes left by unanswered fields.
+  const kept = answers.filter(Boolean)
+  return kept.length > 0 ? kept : undefined
 }
 
 /** Revalidates a stored snapshot: `magic-links.intent.payload` is `json`, so `unknown`. */
