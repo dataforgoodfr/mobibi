@@ -1,7 +1,12 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 import { ValidationError } from 'payload'
 
-import { consumeMagicLink, getServerURL, sendMagicLink } from '@/lib/magicLink'
+import {
+  consumeMagicLink,
+  getServerURL,
+  sendMagicLink,
+  wasMagicLinkJustSent,
+} from '@/lib/magicLink'
 import { isLocale, type Locale, PUBLIC_LOCALES } from '@/lib/locale'
 import type { MagicLink } from '@/payload-types'
 
@@ -61,6 +66,14 @@ export const issueMagicLink = async (
 
   if (!pseudo) {
     return Response.json({ error: 'Un pseudo est requis.' }, { status: 400 })
+  }
+
+  // An explicit refusal: answering « link-sent » would silently drop the pending action.
+  if (await wasMagicLinkJustSent(req, email)) {
+    return Response.json(
+      { error: "Un lien vient d'être envoyé, réessaie dans une minute." },
+      { status: 429 },
+    )
   }
 
   let rawToken: string
