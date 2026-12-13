@@ -103,6 +103,7 @@ export function TargetList({
           />
         </div>
         <ToggleGroup
+          className="flex-wrap rounded-3xl" // three labels do not fit one phone row
           value={[sort]}
           onValueChange={(values) => {
             const [next] = values

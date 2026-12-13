@@ -22,7 +22,8 @@ const GEOCODER = 'https://data.geopf.fr/geocodage/search'
  */
 export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => void }) {
   const [query, setQuery] = useState('')
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  // null until the geocoder has answered
+  const [results, setResults] = useState<Suggestion[] | 'failed' | null>(null)
   const [picked, setPicked] = useState<Suggestion | null>(null)
   const lookup = useRef<AbortController | null>(null)
 
@@ -38,11 +39,12 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `${GEOCODER}?${new URLSearchParams({ q: query, autocomplete: '1', limit: '5' })}`,
+          `${GEOCODER}?${new URLSearchParams({ q: query.trim(), autocomplete: '1', limit: '5' })}`,
           { signal: controller.signal },
         )
+        if (!res.ok) throw new Error(String(res.status))
         const { features } = await res.json()
-        setSuggestions(
+        setResults(
           features.map((f: GeocoderFeature) => ({
             label: f.properties.label,
             type: f.properties.type,
@@ -51,7 +53,8 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
           })),
         )
       } catch {
-        // aborted by the next keystroke, or geocoder down: no suggestions either way
+        // aborted by the next keystroke: not a failure
+        if (!controller.signal.aborted) setResults('failed')
       }
     }, 250)
     return () => {
@@ -63,7 +66,7 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
   async function pick(suggestion: Suggestion) {
     setPicked(suggestion)
     setQuery(suggestion.label)
-    setSuggestions([])
+    setResults(null)
     onChange({ status: 'loading' })
     lookup.current?.abort()
     const controller = (lookup.current = new AbortController())
@@ -84,6 +87,13 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
     }
   }
 
+  const found = searching && Array.isArray(results) ? results : []
+  let status = ''
+  if (searching && results === 'failed')
+    status = 'La recherche d’adresse est indisponible, réessaie dans un instant.'
+  else if (searching && results)
+    status = found.length ? `${found.length} adresse(s) proposée(s)` : 'Aucune adresse trouvée.'
+
   return (
     <div className="relative mb-5 rounded-[var(--radius)] bg-ink p-4 text-white">
       <label htmlFor="around-me-address" className="mb-3 block text-sm font-bold">
@@ -103,9 +113,9 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
         placeholder="Ex : rue de la république grenoble"
         className="w-full rounded-[var(--radius)] bg-card px-4 py-3.5 text-[0.97rem] font-semibold text-ink outline-none"
       />
-      {searching && suggestions.length > 0 && (
+      {found.length > 0 && (
         <ul className="absolute right-4 left-4 z-10 mt-1 overflow-hidden rounded-[var(--radius)] border-[length:var(--bd-w)] border-ink bg-card text-ink">
-          {suggestions.map((s) => (
+          {found.map((s) => (
             <li key={`${s.label}${s.lat}${s.lon}`}>
               <button
                 type="button"
@@ -118,6 +128,10 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
           ))}
         </ul>
       )}
+      {/* always mounted so screen readers hear it change; the list itself is enough on screen */}
+      <p role="status" className={found.length ? 'sr-only' : 'mt-3 text-sm font-bold empty:mt-0'}>
+        {status}
+      </p>
       <p className="mt-3 text-sm text-white/75">
         {picked?.type === 'municipality'
           ? MUNICIPALITY_HINT

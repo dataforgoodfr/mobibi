@@ -7,13 +7,13 @@ import {
 } from '../helpers/seedCampaign'
 
 /** Picks an address in « Autour de moi »: the geocoder is faked, our own area lookup is not. */
-const pickAddress = async (page: Page, lat: number, lon: number) => {
+const pickAddress = async (page: Page, lat: number, lon: number, type = 'street') => {
   await page.route('https://data.geopf.fr/**', (route) =>
     route.fulfill({
       json: {
         features: [
           {
-            properties: { label: 'Adresse test', type: 'street' },
+            properties: { label: 'Adresse test', type },
             geometry: { coordinates: [lon, lat] },
           },
         ],
@@ -105,6 +105,56 @@ test.describe('Frontend', () => {
     await expect(
       page.getByText('Aucun·e élu·e de cette campagne ne vous représente.'),
     ).toBeVisible()
+  })
+
+  test('« Autour de moi » tells a failed address search from an empty one', async ({ page }) => {
+    const feature = {
+      properties: { label: 'Adresse test', type: 'street' },
+      geometry: { coordinates: [5.7245, 45.1885] },
+    }
+    let reply = { status: 200, json: { features: [feature] } }
+    await page.route('https://data.geopf.fr/**', (route) => route.fulfill(reply))
+    await page.goto(
+      `http://localhost:3000/fr/${campaignFixture.orgSlug}/${campaignFixture.interpellationSlug}`,
+    )
+    await page.getByRole('button', { name: 'Autour de moi' }).click()
+    const input = page.getByLabel('Entrez votre adresse')
+    const suggestion = page.getByRole('button', { name: 'Adresse test' })
+    await input.fill('rue de test')
+    await expect(suggestion).toBeVisible()
+
+    reply = { status: 503, json: { features: [] } }
+    await input.fill('avenue de test')
+    await expect(page.getByText('La recherche d’adresse est indisponible')).toBeVisible()
+    await expect(suggestion).not.toBeVisible()
+
+    reply = { status: 200, json: { features: [] } }
+    await input.fill('boulevard de test')
+    await expect(page.getByText('Aucune adresse trouvée.')).toBeVisible()
+  })
+
+  test('« Autour de moi » reports a failed area lookup', async ({ page }) => {
+    await page.route('**/api/areas/lookup**', (route) => route.fulfill({ status: 500 }))
+    await pickAddress(page, 45.1885, 5.7245)
+
+    await expect(page.getByText('La recherche a échoué')).toBeVisible()
+  })
+
+  test('« Autour de moi » asks for a street when only a town matches nobody', async ({ page }) => {
+    await pickAddress(page, 48.8617, 2.3184, 'municipality')
+
+    await expect(page.getByText('Ajoute ta rue').first()).toBeVisible()
+    await expect(page.getByText('ne vous représente')).not.toBeVisible()
+  })
+
+  test('the sort buttons fit a narrow phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 })
+    await page.goto(
+      `http://localhost:3000/fr/${campaignFixture.orgSlug}/${campaignFixture.interpellationSlug}`,
+    )
+    const box = await page.getByRole('button', { name: 'Autour de moi' }).boundingBox()
+
+    expect(box!.x + box!.width).toBeLessThanOrEqual(320)
   })
 
   test('toggling "Plus sollicité·es" reverses the target order', async ({ page }) => {
