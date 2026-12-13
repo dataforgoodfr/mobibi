@@ -37,7 +37,14 @@ export const inside = (rings: Ring[], lon: number, lat: number): boolean => {
 }
 
 /** `000001-01` → `fr-circo:01-01`, `00002A-01` → `fr-circo:2A-01`, `000971-01` → `fr-circo:971-01`. */
-const circoCode = (idCirco: string) => `fr-circo:${idCirco.replace(/^0+(?=\w{2,3}-)/, '')}`
+const circoCode = (idCirco: string) =>
+  // The GeoJSON merges Saint-Barthélemy and Saint-Martin as `977978` ; their department is 977.
+  `fr-circo:${idCirco.replace(/^0+(?=\w{2,3}-)/, '').replace('977978', '977')}`
+
+/** Whether a lookup can ever return this code, so a typo is refused instead of never matching. */
+export async function isAreaCode(code: string): Promise<boolean> {
+  return (await load()).some(({ properties }) => circoCode(properties.id_circo) === code)
+}
 
 /** Every area containing the point. Empty at sea / outside the covered territory. */
 export async function findAreas(lat: number, lon: number): Promise<Area[]> {
