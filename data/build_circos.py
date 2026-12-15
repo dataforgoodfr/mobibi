@@ -174,16 +174,14 @@ DEPARTEMENTS = {
     "84": "Vaucluse", "85": "Vendée", "86": "Vienne", "87": "Haute-Vienne",
     "88": "Vosges", "89": "Yonne", "90": "Territoire de Belfort", "91": "Essonne",
     "92": "Hauts-de-Seine", "93": "Seine-Saint-Denis", "94": "Val-de-Marne", "95": "Val-d'Oise",
-    "ZA": "Guadeloupe", "ZB": "Martinique", "ZC": "Guyane", "ZD": "La Réunion",
-    "ZS": "Saint-Pierre-et-Miquelon", "ZM": "Mayotte", "ZX": "Saint-Barthélemy et Saint-Martin",
-    "ZW": "Wallis-et-Futuna", "ZP": "Polynésie française", "ZN": "Nouvelle-Calédonie",
+    "971": "Guadeloupe", "972": "Martinique", "973": "Guyane", "974": "La Réunion",
+    "975": "Saint-Pierre-et-Miquelon", "976": "Mayotte", "977": "Saint-Barthélemy et Saint-Martin",
+    "986": "Wallis-et-Futuna", "987": "Polynésie française", "988": "Nouvelle-Calédonie",
 }
     #create in the code_dpt dimension
 gdf_mapo_2154_merged["code_dpt"] = gdf_mapo_2154_merged["REF"].str.split("-").str[0]
     #remove leading zeros to have a 2 digits format
 gdf_mapo_2154_merged["code_dpt"] = gdf_mapo_2154_merged["code_dpt"].str.lstrip("0").str.zfill(2)
-        #replace DROM and COM number by 2-characters code
-gdf_mapo_2154_merged.replace({'code_dpt' : { '971':'ZA' , '976':'ZM' , '974':'ZD' , '972':'ZB' , '973':'ZC' , '988':'ZN', '975':'ZS', '977':'ZX' , '986':'ZW', '987':'ZP' }},inplace=True)
     #create the num_circ dimension
 gdf_mapo_2154_merged["num_circ"] = gdf_mapo_2154_merged["REF"].str.split("-").str[1]
     #create the label dimennsion
@@ -208,7 +206,7 @@ gdf_final_4326 = gdf_mapo_2154_final.to_crs(epsg = 4326)
     # Data quality
 assert len(gdf_final_4326) == 566, f"{len(gdf_final_4326)} circos, should be 566"
 assert gdf_final_4326["code"].is_unique, "duplicates in code column"
-assert gdf_final_4326["code"].str.fullmatch(r"(\d{2}|2[AB]|Z[ABCDMNPSWX])-\d{2}").all(), "code does not respect format"
+assert gdf_final_4326["code"].str.fullmatch(r"(\d{2}|2[AB]|9\d{2})-\d{2}").all(), "code does not respect format"
 assert gdf_final_4326["label"].notna().all(), "mising label (failed match with departements ?)"
     # Geometry validity, checked on the final geometries (after simplification and reprojection)
 invalid = gdf_final_4326[~gdf_final_4326.is_valid]
@@ -217,12 +215,12 @@ assert not gdf_final_4326.is_empty.any(), "empty geometries"
     # Precision of map
 CHECKS = {
     (5.7245, 45.1885): "38-01",    # Grenoble, mairie
-    (166.46471033929353, -22.225926327925777): "ZN-02", #limite entre la 1ière et 2ième circo à Nouméa
+    (166.46471033929353, -22.225926327925777): "988-02", #limite entre la 1ière et 2ième circo à Nouméa
     (2.3789859091774375,48.884478285935394) : "75-16", #limite entre la 16iem et 17ieme circo
     (2.3184, 48.8617): "75-02",    # Paris, Palais Bourbon
     (8.7369, 41.9192): "2A-01",    # Ajaccio
-    (-61.5333, 16.2411): "ZA-01", # Pointe-à-Pitre
-    (-62.8508, 17.8962): "ZX-01", # Gustavia
+    (-61.5333, 16.2411): "971-01", # Pointe-à-Pitre
+    (-62.8508, 17.8962): "977-01", # Gustavia
 }
 for (lon, lat), expected in CHECKS.items():
     found = gdf_final_4326[gdf_final_4326.contains(Point(lon, lat))]["code"].tolist()
