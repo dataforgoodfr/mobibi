@@ -210,6 +210,10 @@ assert len(gdf_final_4326) == 566, f"{len(gdf_final_4326)} circos, should be 566
 assert gdf_final_4326["code"].is_unique, "duplicates in code column"
 assert gdf_final_4326["code"].str.fullmatch(r"(\d{2}|2[AB]|Z[ABCDMNPSWX])-\d{2}").all(), "code does not respect format"
 assert gdf_final_4326["label"].notna().all(), "mising label (failed match with departements ?)"
+    # Geometry validity, checked on the final geometries (after simplification and reprojection)
+invalid = gdf_final_4326[~gdf_final_4326.is_valid]
+assert invalid.empty, f"invalid geometries: {dict(zip(invalid['code'], invalid.is_valid_reason()))}"
+assert not gdf_final_4326.is_empty.any(), "empty geometries"
     # Precision of map
 CHECKS = {
     (5.7245, 45.1885): "38-01",    # Grenoble, mairie
