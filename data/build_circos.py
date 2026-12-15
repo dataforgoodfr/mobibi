@@ -73,7 +73,7 @@ def repair_with_area_check(geom: BaseGeometry, tol: float = AREA_TOLERANCE):
 geo_errors = gdf_mapo_2154.geometry.is_valid_reason()[gdf_mapo_2154.geometry.is_valid_reason() != "Valid Geometry"]
 
 if not geo_errors.empty :
-    gdf_mapo_2154.apply(repair_with_area_check)
+    gdf_mapo_2154.geometry = gdf_mapo_2154.geometry.apply(repair_with_area_check)
 
 
 # === 6. map coverage repairs (close gaps and resolve overlaps)
