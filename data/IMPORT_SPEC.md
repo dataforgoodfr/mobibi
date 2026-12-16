@@ -20,6 +20,7 @@ uv run csv_to_google_sheet.py --csv out/deputes.csv --sheet <id ou URL> --tab D�
 - `download_<source>.py` télécharge une source et écrit `out/<source>.csv` au format ci-dessous. Il échoue si les colonnes ne respectent pas ce format.
 - `csv_to_google_sheet.py` vide l'onglet `--tab` et le remplace par le contenu du CSV. Il ne touche à aucun autre onglet.
 - La clé du compte de service est lue dans `GOOGLE_CREDENTIALS_JSON`. Voir `.env.example`.
+- Le workflow `.github/workflows/update-sources.yml` lance ces deux commandes chaque lundi, ou à la demande, pour chaque source de sa matrice. Ajouter une source : écrire `download_<source>.py`, puis ajouter une entrée `source` / `tab` à la matrice.
 
 ## Format
 
