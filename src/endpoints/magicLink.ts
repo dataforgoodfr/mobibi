@@ -1,7 +1,12 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 import { ValidationError } from 'payload'
 
-import { consumeMagicLink, getServerURL, sendMagicLink } from '@/lib/magicLink'
+import {
+  consumeMagicLink,
+  getServerURL,
+  sendMagicLink,
+  wasMagicLinkJustSent,
+} from '@/lib/magicLink'
 import { isLocale, type Locale, PUBLIC_LOCALES } from '@/lib/locale'
 import type { MagicLink } from '@/payload-types'
 
@@ -22,6 +27,17 @@ export const readJsonBody = async (req: PayloadRequest): Promise<Record<string, 
     return {}
   }
 }
+
+// Simultaneous requests would all pass the row count, so one per email is handled at a time.
+// shortcut: held in this process, use a database lock when running several instances.
+const inFlight = new Set<string>()
+
+// An explicit refusal: answering « link-sent » would silently drop the pending action.
+const tooSoon = () =>
+  Response.json(
+    { error: "Un lien vient d'être envoyé, réessaie dans une minute." },
+    { status: 429 },
+  )
 
 /**
  * THE « anonymous visitor gets a link » path, shared by all three endpoints
@@ -63,14 +79,20 @@ export const issueMagicLink = async (
     return Response.json({ error: 'Un pseudo est requis.' }, { status: 400 })
   }
 
+  if (inFlight.has(email)) return tooSoon()
+  inFlight.add(email)
+
   let rawToken: string
   try {
+    if (await wasMagicLinkJustSent(req, email)) return tooSoon()
     rawToken = await sendMagicLink(req, { email, pseudo, lang, intent })
   } catch (error) {
     if (error instanceof ValidationError) {
       return Response.json({ error: 'Cette adresse email ne semble pas valide.' }, { status: 400 })
     }
     throw error
+  } finally {
+    inFlight.delete(email)
   }
 
   return Response.json({
