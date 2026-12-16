@@ -16,6 +16,7 @@
 /.next/
 /out/
 data/out
+__pycache__/
 
 # production
 /build

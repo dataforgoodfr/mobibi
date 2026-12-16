@@ -3,16 +3,15 @@ import path from 'node:path'
 
 type Ring = number[][]
 type Feature = {
-  properties: { id_circo: string; label: string }
+  properties: { code: string; label: string }
   geometry:
     { type: 'Polygon'; coordinates: Ring[] } | { type: 'MultiPolygon'; coordinates: Ring[][] }
 }
 
 export type Area = { code: string; label: string }
 
-// shortcut: v1 only knows the législative circonscriptions, from a snapshot
-// that #6's `data/out/circos.geojson` replaces — swap the path here and in `next.config.ts`'s `outputFileTracingIncludes`.
-const GEOJSON = path.join(process.cwd(), 'data/map_circo_full.geojson')
+// Not versioned: built by `data/build_circos.py`.
+const GEOJSON = path.join(process.cwd(), 'data/out/circos.geojson')
 
 let circos: Promise<Feature[]> | undefined
 const load = () =>
@@ -20,7 +19,11 @@ const load = () =>
     .then((raw) => JSON.parse(raw).features as Feature[])
     .catch((error) => {
       circos = undefined // a failed read must not stay cached until restart
-      throw error
+      throw (error as NodeJS.ErrnoException).code === 'ENOENT'
+        ? new Error(`${GEOJSON} is missing: run \`cd data && uv run build_circos.py\``, {
+            cause: error,
+          })
+        : error
     }))
 
 /** Even-odd ray casting over every ring at once, so holes need no special case. */
@@ -36,14 +39,11 @@ export const inside = (rings: Ring[], lon: number, lat: number): boolean => {
   return odd
 }
 
-/** `000001-01` → `fr-circo:01-01`, `00002A-01` → `fr-circo:2A-01`, `000971-01` → `fr-circo:971-01`. */
-const circoCode = (idCirco: string) =>
-  // The GeoJSON merges Saint-Barthélemy and Saint-Martin as `977978` ; their department is 977.
-  `fr-circo:${idCirco.replace(/^0+(?=\w{2,3}-)/, '').replace('977978', '977')}`
+const circoCode = (code: string) => `fr-circo:${code}`
 
 /** Whether a lookup can ever return this code, so a typo is refused instead of never matching. */
 export async function isAreaCode(code: string): Promise<boolean> {
-  return (await load()).some(({ properties }) => circoCode(properties.id_circo) === code)
+  return (await load()).some(({ properties }) => circoCode(properties.code) === code)
 }
 
 /** Every area containing the point. Empty at sea / outside the covered territory. */
@@ -54,5 +54,5 @@ export async function findAreas(lat: number, lon: number): Promise<Area[]> {
       // A MultiPolygon's parts do not overlap, so even-odd holds over all their rings together.
       inside(g.type === 'Polygon' ? g.coordinates : g.coordinates.flat(), lon, lat),
     )
-    .map(({ properties }) => ({ code: circoCode(properties.id_circo), label: properties.label }))
+    .map(({ properties }) => ({ code: circoCode(properties.code), label: properties.label }))
 }
