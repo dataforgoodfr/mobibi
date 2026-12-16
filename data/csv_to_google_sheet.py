@@ -16,6 +16,8 @@ from dotenv import load_dotenv
 import gspread
 import pandas as pd
 
+from import_template import check_columns
+
 load_dotenv()
 
 parser = argparse.ArgumentParser(
@@ -28,9 +30,14 @@ args = parser.parse_args()
 
 # Lecture en texte brut pour conserver les zéros initiaux (ex: "04") et les cellules vides
 df = pd.read_csv(args.csv, dtype=str, keep_default_na=False)
+# Avant toute écriture : un CSV hors modèle ne doit jamais remplacer l'onglet.
+check_columns(df)
 
 # Connexion via la variable d'environnement (compatible .env local et secret GitHub Actions)
-credentials_dict = json.loads(os.environ["GOOGLE_CREDENTIALS_JSON"])
+credentials_json = os.environ.get("GOOGLE_CREDENTIALS_JSON", "").strip()
+if not credentials_json:
+    raise SystemExit("GOOGLE_CREDENTIALS_JSON est vide ou absente (voir .env.example).")
+credentials_dict = json.loads(credentials_json)
 gc = gspread.service_account_from_dict(credentials_dict)
 
 # Ouverture par URL ou par ID (44 caractères)
