@@ -87,6 +87,7 @@ Collections in `src/collections/`. Field and collection names are English; conte
 ## Skills
 
 - **`payload`** (`.claude/skills/payload/`) : Payload CMS reference — collections, fields, hooks, access control, queries, adapters, endpoints. Start at `SKILL.md`, then `reference/` for detail. Use it for anything touching `payload.config.ts` or a collection, and when debugging validation, access control, relationship queries, transactions or hook behaviour.
+- **The `payload` skill is Payload's own, copied at a v3 tag** (`packages/payload/skills/payload` in payloadcms/payload, v3.97.0 today) : refresh it when upgrading Payload, never from `main`, which documents Payload 4.
 
 ## Commands
 
