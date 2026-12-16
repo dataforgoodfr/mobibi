@@ -146,7 +146,7 @@ export async function seedCampaignFixture(): Promise<void> {
       campaign: interpellationId,
       firstName: 'Alix',
       lastName: `Dupont ${run}`,
-      role: 'Sénatrice',
+      role: 'Députée',
       politicalGroup: 'UC',
       // Grenoble's circonscription, for the « Autour de moi » tests.
       area: 'fr-circo:38-01',
