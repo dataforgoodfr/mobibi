@@ -29,7 +29,9 @@
 - `/api/petitions/:id/sign` (POST) : writes the signature straight away for a citizen who already has a session, otherwise issues a magic link carrying the filled-in form as its intent.
 - `/api/campaign-targets/:id/interpellate` (POST) : the same two outcomes for « j'ai interpellé ». Mounted on the target, not on the campaign, because the target is the thing acted on and carries its own campaign — so the campaign is never trusted from the request body.
 - `/api/areas/lookup?lat=&lon=` (GET) : the areas containing a point (v1: the législative circonscription), for the « Autour de moi » filter. Public, cacheable, never logs the coordinates.
-- `/api/citizens/magic-link` (POST) : requests a magic link. `/api/citizens/magic-link/verify` (POST) : redeems one, same-origin only, then redirects. `/api/citizens/session/logout` (POST) : clears the citizen session. Not `/login`/`/logout`/`/verify/:id` — those paths are reserved, auto-registered by Payload on every auth-enabled collection.
+- `/api/citizens/magic-link` (POST) : requests a magic link.
+- `/api/citizens/magic-link/verify` (POST) : redeems one, same-origin only, then redirects.
+- `/api/citizens/session/logout` (POST) : clears the citizen session. Not `/login`/`/logout`/`/verify/:id` — those paths are reserved, auto-registered by Payload on every auth-enabled collection.
 
 ## Data model
 
