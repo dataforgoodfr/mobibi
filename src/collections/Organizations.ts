@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { anyone, isAdmin } from '@/access'
 import { slugField } from '@/fields/slug'
+import { validateOrganizationColor } from '@/lib/organizationColor'
 
 export const Organizations: CollectionConfig = {
   slug: 'organizations',
@@ -38,10 +39,10 @@ export const Organizations: CollectionConfig = {
       type: 'text',
       admin: {
         position: 'sidebar',
-        description: 'Brand colour, hex (e.g. #0f7a5a).',
+        description:
+          "Main colour of the organization's pages, hex (e.g. #0f7a5a). Light colours are refused. Empty: mobibi's orange.",
       },
-      validate: (value: string | null | undefined) =>
-        !value || /^#[0-9a-fA-F]{6}$/.test(value) || 'Must be a hex colour such as #0f7a5a',
+      validate: validateOrganizationColor,
     },
     {
       name: 'logo',
