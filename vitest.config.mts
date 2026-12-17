@@ -14,6 +14,7 @@ export default defineConfig({
     // cross-realm failure ("payload must be an instance of Uint8Array") the
     // moment any test touches real JWT signing.
     environment: 'node',
+    globalSetup: ['./vitest.globalSetup.ts'],
     setupFiles: ['./vitest.setup.ts'],
     include: ['tests/int/**/*.int.spec.ts'],
   },
