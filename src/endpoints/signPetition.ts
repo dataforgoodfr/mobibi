@@ -71,8 +71,9 @@ export const signPetition: Endpoint = {
       try {
         await createSignature(req, req.user.id, pending)
       } catch (error) {
-        // The one-signature-per-citizen hook. Not an error the citizen did
-        // anything wrong with — the UI just says they already signed.
+        // The one-signature-per-citizen rule: the hook, or the unique index on a
+        // race. Not an error the citizen did anything wrong with — the UI just
+        // says they already signed.
         if (error instanceof ValidationError) return Response.json({ status: 'already-signed' })
         throw error
       }

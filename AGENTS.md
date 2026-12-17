@@ -22,12 +22,16 @@
 - `/:lang` : all active mobilisations, across organizations.
 - `/:lang/:organization` : organization page and its mobilisations.
 - `/:lang/:organization/:slug` : a mobilisation, either type. Self-contained and shareable.
+- `/:lang/connexion/confirmer?token=` : the page an emailed magic link opens. Never redeems on load, not even via JS: mail scanners would burn the link.
 - `/admin` : Payload admin panel.
 - `/api/*` : Payload REST API. `/api/graphql` for GraphQL.
 - `/api/petitions/:id/recent-signatures` : custom endpoint returning only pseudo + city + date, so `petition-signatures` can stay admin-only and never expose citizen emails.
 - `/api/petitions/:id/sign` (POST) : writes the signature straight away for a citizen who already has a session, otherwise issues a magic link carrying the filled-in form as its intent.
 - `/api/campaign-targets/:id/interpellate` (POST) : the same two outcomes for « j'ai interpellé ». Mounted on the target, not on the campaign, because the target is the thing acted on and carries its own campaign — so the campaign is never trusted from the request body.
-- `/api/citizens/magic-link` (POST) : requests a magic link. `/api/citizens/magic-link/verify` (GET) : redeems one — always redirects, the same URL a real emailed link points at. `/api/citizens/session/logout` (POST) : clears the citizen session. Not `/login`/`/logout`/`/verify/:id` — those paths are reserved, auto-registered by Payload on every auth-enabled collection.
+- `/api/areas/lookup?lat=&lon=` (GET) : the areas containing a point (v1: the législative circonscription), for the « Autour de moi » filter. Public, cacheable, never logs the coordinates.
+- `/api/citizens/magic-link` (POST) : requests a magic link.
+- `/api/citizens/magic-link/verify` (POST) : redeems one, same-origin only, then redirects.
+- `/api/citizens/session/logout` (POST) : clears the citizen session. Not `/login`/`/logout`/`/verify/:id` — those paths are reserved, auto-registered by Payload on every auth-enabled collection.
 
 ## Data model
 
@@ -47,7 +51,8 @@ Collections in `src/collections/`. Field and collection names are English; conte
 ## Decisions
 
 - **Two campaign collections, one URL space** : `/:organization/:slug` resolves to either type, so slug uniqueness spans both collections. No DB constraint can express that — `validateUniqueCampaignSlug` enforces it.
-- **Interpellations are repeatable, signatures are not** : multiple submissions for the same (citizen, target, channel) are allowed by design, and the counter counts submissions, not people. Petitions are the opposite — one signature per citizen, enforced in a hook.
+- **Interpellations are repeatable, signatures are not** : multiple submissions for the same (citizen, target, channel) are allowed by design, and the counter counts submissions, not people. Petitions are the opposite — one signature per citizen, enforced by a unique index: a hook alone counts then inserts, so concurrent requests both pass it.
+- **« Autour de moi » matches `campaign-targets.area` against server-side point-in-polygon** (`src/lib/areas.ts`) : the GeoJSON is read into memory once and the address never leaves the request, so nothing is stored. `area` is `<country>-<level>:<code>` (`fr-circo:38-01`), and the admin only accepts codes a lookup can return; the file is `data/out/circos.geojson`, not versioned but built by `data/build_circos.py` (locally, and in the Dockerfile's `circos` stage), and `next.config.ts` must list it in `outputFileTracingIncludes` or the standalone image does not ship it.
 - **Counters are denormalised, incremented with raw SQL** (`src/lib/counters.ts`) : never read-modify-write, which loses increments under concurrency.
 - **`campaign-targets` is campaign-scoped on purpose** : a shared `targets` collection of reusable people can be added later as a nullable relationship, turning today's inline identity fields into per-campaign overrides. Read targets through `resolveTarget()` so that fallback lands in one place.
 - **No optimistic counters** : an unauthenticated citizen acts before having an account, so the pending action is stored in `magic-links.intent` and only written once the link is clicked.
@@ -81,16 +86,18 @@ Collections in `src/collections/`. Field and collection names are English; conte
 
 - **`pnpm test:int`** : Vitest, `tests/int/`. Integration tests through Payload's Local API.
 - **`pnpm test:e2e`** : Playwright, `tests/e2e/`. Stop `pnpm dev` first — Next allows one dev server per directory, and `reuseExistingServer` is false so the suite always starts its own.
+- **`pnpm test:migrations`** : migrate → seed → down → up on a throwaway database, then the same with the base branch's migrations and seed already in, so a new migration meets existing rows. CI also fails when a collection changed without its migration (`.github/workflows/migrations.yml`).
 - **Separate database** : both suites run against `DATABASE_URL_TEST` (see `.env.example`), not the dev database. `vitest.setup.ts` and `playwright.config.ts` each override `DATABASE_URL` before Payload's config is imported.
 - **Fixtures clean up after themselves** : each run suffixes slugs and emails with a timestamp and deletes its own rows.
 
 ## Skills
 
 - **`payload`** (`.claude/skills/payload/`) : Payload CMS reference — collections, fields, hooks, access control, queries, adapters, endpoints. Start at `SKILL.md`, then `reference/` for detail. Use it for anything touching `payload.config.ts` or a collection, and when debugging validation, access control, relationship queries, transactions or hook behaviour.
+- **The `payload` skill is Payload's own, copied at a v3 tag** (`packages/payload/skills/payload` in payloadcms/payload, v3.97.0 today) : refresh it when upgrading Payload, never from `main`, which documents Payload 4.
 
 ## Commands
 
-- **`pnpm install && pnpm dev`** : install dependencies and start the dev server. Needs `.env` (copy `.env.example`).
+- **`pnpm install && pnpm dev`** : install dependencies and start the dev server. Needs `.env` (copy `.env.example`), and `data/out/circos.geojson` for « Autour de moi » and its tests: `cd data && uv run build_circos.py` (needs `uv`).
 - **`pnpm seed`** : loads the design handoff's mock data. Idempotent (upserts by natural key, never deletes), but it regenerates array row ids — avoid re-running it on a database that has real submissions.
 - **`pnpm generate:types`** : regenerate `src/payload-types.ts` after any schema change.
 - **`pnpm format`** : Prettier over the whole repo. Run it before committing.
