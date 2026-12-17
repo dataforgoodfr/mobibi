@@ -4,6 +4,11 @@ import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { Display } from '@/components/brand/display'
+import {
+  AroundMe,
+  AroundMeLoading,
+  type AroundMeState,
+} from '@/components/interpellation/around-me'
 import { TargetCard } from '@/components/interpellation/target-card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { CitizenIdentity } from '@/lib/citizenSession'
@@ -11,7 +16,7 @@ import type { Locale } from '@/lib/locale'
 import type { ResolvedTarget } from '@/lib/resolveTarget'
 import type { CitizenSubmissions } from '@/lib/submissions'
 
-const SORTS = ['moins', 'plus'] as const
+const SORTS = ['moins', 'plus', 'autour'] as const
 type Sort = (typeof SORTS)[number]
 const isSort = (value: string): value is Sort => (SORTS as readonly string[]).includes(value)
 
@@ -35,27 +40,37 @@ export function TargetList({
 }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('moins')
+  const [around, setAround] = useState<AroundMeState>({ status: 'idle' })
+  // Without any area, every address would match nobody.
+  const hasAreas = useMemo(() => targets.some((target) => target.area), [targets])
 
-  const filtered = useMemo(() => {
-    const q = query.toLowerCase()
-    return targets.filter((target) =>
-      [target.fullName, target.politicalGroup, target.district, target.role]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(q),
-    )
-  }, [targets, query])
-
-  const sorted = useMemo(
+  // The address tab narrows the list first, so the empty state can tell « no one at this address » from « no such name ».
+  const nearby = useMemo(
     () =>
-      [...filtered].sort((a, b) =>
-        sort === 'moins'
-          ? a.submissionCount - b.submissionCount
-          : b.submissionCount - a.submissionCount,
-      ),
-    [filtered, sort],
+      sort !== 'autour'
+        ? targets
+        : targets.filter(
+            (target) => around.status === 'done' && around.areas.includes(target.area ?? ''),
+          ),
+    [targets, sort, around],
   )
+
+  const sorted = useMemo(() => {
+    const q = query.toLowerCase()
+    return nearby
+      .filter((target) =>
+        [target.fullName, target.politicalGroup, target.district, target.role]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(q),
+      )
+      .sort((a, b) =>
+        sort === 'plus'
+          ? b.submissionCount - a.submissionCount
+          : a.submissionCount - b.submissionCount,
+      )
+  }, [nearby, query, sort])
 
   return (
     <section className="mx-auto max-w-[var(--container-max)] px-6 pt-[var(--section-y)]">
@@ -89,20 +104,37 @@ export function TargetList({
           />
         </div>
         <ToggleGroup
+          className="flex-wrap rounded-3xl" // three labels do not fit one phone row
           value={[sort]}
           onValueChange={(values) => {
             const [next] = values
-            if (next && isSort(next)) setSort(next)
+            if (next && isSort(next)) {
+              setSort(next)
+              setAround({ status: 'idle' }) // the address input does not survive a tab switch
+            }
           }}
         >
           <ToggleGroupItem value="moins">Moins sollicité·es</ToggleGroupItem>
           <ToggleGroupItem value="plus">Plus sollicité·es</ToggleGroupItem>
+          {hasAreas && <ToggleGroupItem value="autour">Autour de moi</ToggleGroupItem>}
         </ToggleGroup>
       </div>
 
-      {sorted.length === 0 ? (
+      {sort === 'autour' && <AroundMe onChange={setAround} />}
+
+      {sort === 'autour' && around.status !== 'done' ? (
+        around.status === 'loading' ? (
+          <AroundMeLoading />
+        ) : around.status === 'error' ? (
+          <p role="alert" className="py-16 text-center font-semibold text-ink-60">
+            La recherche a échoué, réessaie dans un instant.
+          </p>
+        ) : null
+      ) : sorted.length === 0 ? (
         <p className="py-16 text-center font-semibold text-ink-60">
-          Personne ne correspond à « {query} ».
+          {sort !== 'autour' || nearby.length > 0
+            ? `Personne ne correspond à « ${query} ».`
+            : 'Personne ne correspond à cette adresse.'}
         </p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-[var(--gap)]">

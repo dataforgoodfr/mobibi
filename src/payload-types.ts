@@ -363,6 +363,10 @@ export interface CampaignTarget {
    */
   district?: string | null;
   /**
+   * Area this person represents, « <country>-<level>:<code> », e.g. « fr-circo:38-01 ». Drives the « Autour de moi » filter.
+   */
+  area?: string | null;
+  /**
    * Extra filters beyond group and district.
    */
   tags?: string[] | null;
@@ -834,6 +838,7 @@ export interface CampaignTargetsSelect<T extends boolean = true> {
   role?: T;
   politicalGroup?: T;
   district?: T;
+  area?: T;
   tags?: T;
   externalRef?: T;
   channels?:

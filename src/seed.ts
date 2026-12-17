@@ -103,6 +103,18 @@ const TARGETS = [
   ['Lucas', 'Garnier', 'Ministre', 'Gouvernement', 'Intérieur', '@l_garnier', 'cabinet@exemple.fr'],
 ] as const
 
+// Député·es only: senators and ministers have no circonscription. Each is the
+// one holding the préfecture's commune point, so typing the city name matches.
+const TARGET_AREAS: Record<string, string> = {
+  Vasseur: 'fr-circo:33-01', // Bordeaux
+  Roy: 'fr-circo:59-11', // Lille
+  Brun: 'fr-circo:76-01', // Rouen
+  Benali: 'fr-circo:34-08', // Montpellier
+  Petit: 'fr-circo:57-03', // Metz
+  Caron: 'fr-circo:32-01', // Auch
+  Dubois: 'fr-circo:65-01', // Tarbes
+}
+
 const FIRST_NAMES = [
   'Nina',
   'Théo',
@@ -347,6 +359,7 @@ export const seed = async (payload: Payload): Promise<void> => {
       role,
       politicalGroup,
       district,
+      area: TARGET_AREAS[lastName] ?? null,
       tags: [politicalGroup, district],
       channels: [
         channelRow('email', {
