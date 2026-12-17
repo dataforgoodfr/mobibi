@@ -44,7 +44,8 @@ test.describe('Citizen auth', () => {
     // A plain GET navigation, exactly what clicking the link in an inbox
     // does — it only shows the confirm page; the « Confirmer » POST sets the
     // session cookie and redirects to `/fr`.
-    await page.goto(`/api/citizens/magic-link/verify?token=${devToken}&lang=fr`)
+    await page.goto(`/fr/connexion/confirmer?token=${devToken}`)
+    await expect(page.getByText('Tu vas te connecter en tant que e•••@example.com')).toBeVisible()
     await page.getByRole('button', { name: 'Confirmer' }).click()
 
     // A generous timeout here: this navigation lands on a cold RSC render of
@@ -69,7 +70,7 @@ test.describe('Citizen auth', () => {
       data: { email: twiceEmail, pseudo: `Twice ${run}`, lang: 'fr' },
     })
     const { devToken } = await response.json()
-    await page.goto(`/api/citizens/magic-link/verify?token=${devToken}&lang=fr`)
+    await page.goto(`/fr/connexion/confirmer?token=${devToken}`)
 
     // Hold the POST back so the second click lands while the first is in flight.
     let posts = 0

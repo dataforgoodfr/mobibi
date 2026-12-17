@@ -1,7 +1,7 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 import { ValidationError } from 'payload'
 
-import { consumeMagicLink, getServerURL, peekMagicLink, sendMagicLink } from '@/lib/magicLink'
+import { consumeMagicLink, getServerURL, sendMagicLink } from '@/lib/magicLink'
 import { isLocale, type Locale, PUBLIC_LOCALES } from '@/lib/locale'
 import type { MagicLink } from '@/payload-types'
 
@@ -38,7 +38,7 @@ export const readJsonBody = async (req: PayloadRequest): Promise<Record<string, 
  * The email always goes out (via whatever `payload.config.email` adapter is
  * configured — see `src/lib/email.ts`, which in dev logs the full body, link
  * included, to the console). Outside production the response ALSO carries the
- * raw token, so e2e tests can jump straight to `verifyMagicLinkPage`
+ * raw token, so e2e tests can jump straight to the confirm page
  * without a real inbox; no modal ever reads it, and a human developer copies
  * the link from the terminal like anyone else.
  */
@@ -90,83 +90,17 @@ export const requestMagicLink: Endpoint = {
   },
 }
 
-const escapeHTML = (value: string): string =>
-  value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-
-const redirect = (location: string, status: number, cookie?: string): Response => {
-  const headers = new Headers({ Location: location })
-  if (cookie) headers.append('Set-Cookie', cookie)
-  return new Response(null, { status, headers })
-}
-
-const expiredURL = (lang: Locale): string => `${getServerURL()}/${lang}?magicLink=expired`
-
 /**
- * The URL a real emailed link points at. A GET must never redeem: mail
- * scanners and link-preview bots open every URL in an email, and would burn the
- * link (and write the pending signature / interpellation) before the citizen
- * clicks. So this only checks the token and serves a « Confirmer » page whose
- * plain HTML form POSTs it to `confirmMagicLink` — deliberately no JavaScript
- * auto-submit, since some scanners run scripts. The token goes in the form
- * body, never in a URL a scanner could follow. The button disables itself on
- * submit: a second click would cancel the first POST and lose its cookie.
- */
-export const verifyMagicLinkPage: Endpoint = {
-  path: '/magic-link/verify',
-  method: 'get',
-  handler: async (req: PayloadRequest) => {
-    const url = new URL(req.url ?? '', 'http://localhost')
-    const token = url.searchParams.get('token')
-    // Only used for the failure redirect, where there is no row to read a
-    // trustworthy `lang` back from.
-    const fallbackLang = readLang(url.searchParams.get('lang'))
-
-    const link = token ? await peekMagicLink(req, token) : null
-    if (!token || !link) return redirect(expiredURL(fallbackLang), 302)
-
-    const { title } = link
-    const html = `<!doctype html>
-<html lang="${link.lang}">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="robots" content="noindex">
-    <title>${escapeHTML(title)}</title>
-  </head>
-  <body style="font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;text-align:center">
-    <h1>${escapeHTML(title)}</h1>
-    <form method="post" action="/api/citizens/magic-link/verify" onsubmit="this.querySelector('button').disabled=true">
-      <input type="hidden" name="token" value="${escapeHTML(token)}">
-      <input type="hidden" name="lang" value="${link.lang}">
-      <button type="submit" style="font-size:1.1rem;padding:.7rem 1.5rem;cursor:pointer">Confirmer</button>
-    </form>
-  </body>
-</html>`
-
-    return new Response(html, {
-      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
-    })
-  },
-}
-
-/**
- * Redeems the token the confirm page POSTed: sets the session cookie and
- * follows the destination the intent decided (`performIntent`, in
- * `src/lib/magicLink.ts` — built from the row, never from this request); on
- * failure redirects to the locale's home with a flag the UI can read. 303, so
- * the browser turns the POST into a GET on the destination.
+ * Redeems the token POSTed by the confirm page. The destination comes from the
+ * row, never from this request.
  */
 export const confirmMagicLink: Endpoint = {
   path: '/magic-link/verify',
   method: 'post',
   handler: async (req: PayloadRequest) => {
-    // The session cookie is SameSite=Lax (`createCitizenSession`, in
-    // `src/lib/citizenSession.ts`), which does not stop a cross-site form POST
-    // from reaching this endpoint: such a form could sign the visitor into an
-    // attacker's account with the attacker's own token. Refuse before the token
-    // is even read. `Sec-Fetch-Site` still holds when the site is served from
-    // another address than `getServerURL()` (a www redirect) or sends
-    // `Origin: null`; `Origin` covers browsers that don't send it.
+    // Login CSRF: SameSite=Lax doesn't stop a cross-site form from signing a
+    // visitor into an attacker's account. `Sec-Fetch-Site` also covers www
+    // redirects and `Origin: null`; `Origin` covers older browsers.
     const sameOrigin =
       req.headers.get('sec-fetch-site') === 'same-origin' ||
       req.headers.get('origin') === new URL(getServerURL()).origin
@@ -180,8 +114,10 @@ export const confirmMagicLink: Endpoint = {
 
     const result = typeof token === 'string' && token ? await consumeMagicLink(req, token) : null
 
-    return result
-      ? redirect(`${getServerURL()}${result.redirectTo}`, 303, result.cookie)
-      : redirect(expiredURL(lang), 303)
+    const headers = new Headers({
+      Location: `${getServerURL()}${result?.redirectTo ?? `/${lang}?magicLink=expired`}`,
+    })
+    if (result) headers.append('Set-Cookie', result.cookie)
+    return new Response(null, { status: 303, headers })
   },
 }

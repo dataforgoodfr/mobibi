@@ -232,9 +232,7 @@ test.describe('Frontend', () => {
     await expect(page.getByTestId('target-done')).toHaveCount(0)
     await expect(page.getByTestId('my-submission-count')).toHaveCount(0)
 
-    await page.goto(
-      `http://localhost:3000/api/citizens/magic-link/verify?token=${devToken}&lang=fr`,
-    )
+    await page.goto(`http://localhost:3000/fr/connexion/confirmer?token=${devToken}`)
     await page.getByRole('button', { name: 'Confirmer' }).click()
 
     // Redirected back to the campaign, target two's counter now moved.
@@ -329,9 +327,7 @@ test.describe('Frontend', () => {
     // Nothing is counted yet — the signature only lands when the link is clicked.
     await expect(page.getByText('Clique sur le lien envoyé à')).toBeVisible()
 
-    await page.goto(
-      `http://localhost:3000/api/citizens/magic-link/verify?token=${devToken}&lang=fr`,
-    )
+    await page.goto(`http://localhost:3000/fr/connexion/confirmer?token=${devToken}`)
     await page.getByRole('button', { name: 'Confirmer' }).click()
 
     // Redirected back to the plain petition URL — no « just signed » flag,

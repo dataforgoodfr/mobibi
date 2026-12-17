@@ -128,7 +128,7 @@ export const sendMagicLink = async (
 ): Promise<string> => {
   const { rawToken } = await createMagicLink(req, { email, pseudo, lang, intent })
 
-  const verifyURL = `${getServerURL()}/api/citizens/magic-link/verify?token=${encodeURIComponent(rawToken)}&lang=${encodeURIComponent(lang)}`
+  const verifyURL = `${getServerURL()}/${lang}/connexion/confirmer?token=${encodeURIComponent(rawToken)}`
 
   await req.payload.sendEmail({
     to: email,
@@ -265,19 +265,21 @@ const findUsableLink = async (req: PayloadRequest, rawToken: string) => {
   return link && !link.usedAt && new Date(link.expiresAt) >= new Date() ? link : null
 }
 
+/** `jeanne@exemple.org` → `j•••@exemple.org` : enough to recognise one's own address. */
+export const maskEmail = (email: string): string => email.replace(/^(.).*(?=@)/u, '$1•••')
+
 /**
- * What the confirm page needs to show, for a token that can still be redeemed
- * (`null` otherwise). Strictly read-only: a mail scanner opening the emailed
- * URL must not consume it — only `consumeMagicLink`, behind a POST, may.
+ * Read-only. The email lets a citizen spot a link to someone else's account;
+ * masked, as scanners see it too.
  */
 export const peekMagicLink = async (
   req: PayloadRequest,
   rawToken: string,
-): Promise<{ title: string; lang: Locale } | null> => {
+): Promise<{ title: string; maskedEmail: string } | null> => {
   const link = await findUsableLink(req, rawToken)
   if (!link) return null
   const { subject, title = subject } = INTENT_COPY[link.intent.type]
-  return { title, lang: pendingLoginPayload(link.intent).lang }
+  return { title, maskedEmail: maskEmail(link.email) }
 }
 
 /**

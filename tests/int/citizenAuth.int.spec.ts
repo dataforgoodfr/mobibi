@@ -1,9 +1,9 @@
 import { createLocalReq, getPayload, type Payload, type PayloadRequest } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { confirmMagicLink, verifyMagicLinkPage } from '@/endpoints/magicLink'
+import { confirmMagicLink } from '@/endpoints/magicLink'
 import { citizenSessionStrategy } from '@/lib/citizenSession'
-import { consumeMagicLink, createMagicLink } from '@/lib/magicLink'
+import { consumeMagicLink, createMagicLink, maskEmail, peekMagicLink } from '@/lib/magicLink'
 import config from '@/payload.config'
 
 let payload: Payload
@@ -127,18 +127,17 @@ describe('magic link', () => {
     expect(authed.user).toBeNull()
   })
 
-  it('GET on a valid token only shows the confirm page; the POST redeems it once', async () => {
+  it('opening a valid link writes nothing; the POST redeems it once', async () => {
     const email = `citizen-auth-${run}-scan@example.com`
     const { rawToken } = await createMagicLink(req, { email, pseudo: 'Sacha', lang: 'fr' })
     const citizens = () =>
       payload.find({ collection: 'citizens', where: { email: { equals: email } }, limit: 1 })
 
     // A mail scanner's visit.
-    const url = `http://localhost/api/citizens/magic-link/verify?token=${rawToken}&lang=fr`
-    const page = await verifyMagicLinkPage.handler({ ...req, url } as PayloadRequest)
-    expect(page.status).toBe(200)
-    expect(await page.text()).toContain('Confirmer')
-    expect(page.headers.get('set-cookie')).toBeNull()
+    expect(await peekMagicLink(req, rawToken)).toEqual({
+      title: 'Confirme ta connexion à mobibi',
+      maskedEmail: 'c•••@example.com',
+    })
     const { docs } = await payload.find({
       collection: 'magic-links',
       where: { email: { equals: email } },
@@ -168,8 +167,7 @@ describe('magic link', () => {
     const again = await post()
     expect(again.headers.get('location')).toContain('/fr?magicLink=expired')
     expect(again.headers.get('set-cookie')).toBeNull()
-    const gone = await verifyMagicLinkPage.handler({ ...req, url } as PayloadRequest)
-    expect(gone.status).toBe(302)
+    expect(await peekMagicLink(req, rawToken)).toBeNull()
   })
 
   it('the confirm page is titled after the pending action', async () => {
@@ -182,13 +180,16 @@ describe('magic link', () => {
         lang: 'fr',
         intent,
       })
-      const url = `http://localhost/api/citizens/magic-link/verify?token=${rawToken}`
-      const page = await verifyMagicLinkPage.handler({ ...req, url } as PayloadRequest)
-      return (await page.text()).match(/<h1>(.*)<\/h1>/)?.[1]
+      return (await peekMagicLink(req, rawToken))?.title
     }
 
     expect(await title('login')).toBe('Confirme ta connexion à mobibi')
     expect(await title('petition-signature')).toBe('Confirme ta signature')
+  })
+
+  it('masks everything but the first letter and the domain', () => {
+    expect(maskEmail('jeanne.martin@exemple.org')).toBe('j•••@exemple.org')
+    expect(maskEmail('j@exemple.org')).toBe('j•••@exemple.org')
   })
 
   it('the confirm POST trusts Sec-Fetch-Site when the Origin does not match the server URL', async () => {
