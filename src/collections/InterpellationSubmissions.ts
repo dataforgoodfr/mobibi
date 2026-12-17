@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { isAdmin, nobody } from '@/access'
 import { decrementInterpellationCounters, incrementInterpellationCounters } from '@/hooks/counters'
+import { MAX_ANSWER_LENGTH } from '@/lib/limits'
 
 /**
  * One declared action: "j'ai interpellé X on channel Y".
@@ -83,6 +84,7 @@ export const InterpellationSubmissions: CollectionConfig = {
         {
           name: 'value',
           type: 'textarea',
+          maxLength: MAX_ANSWER_LENGTH,
         },
       ],
     },

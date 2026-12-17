@@ -16,6 +16,11 @@
 /.next/
 /out/
 data/out
+__pycache__/
+
+# sorties des scripts data/ (regénérées, pas versionnées)
+/data/out/
+__pycache__/
 
 # production
 /build

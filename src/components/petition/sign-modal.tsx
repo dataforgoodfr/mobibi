@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog'
 import type { CampaignAdditionalField } from '@/lib/campaigns'
 import type { CitizenIdentity } from '@/lib/citizenSession'
+import { MAX_ANSWER_LENGTH, MAX_CITY_LENGTH, MAX_PSEUDO_LENGTH } from '@/lib/limits'
 import type { Locale } from '@/lib/locale'
 
 type Step = 'form' | 'sent' | 'done'
@@ -159,6 +160,7 @@ export function SignModal({
                   type="text"
                   required
                   disabled={Boolean(citizen)}
+                  maxLength={MAX_PSEUDO_LENGTH}
                   value={pseudo}
                   onChange={(event) => setPseudo(event.target.value)}
                   placeholder="Comment t'afficher dans la liste"
@@ -167,6 +169,7 @@ export function SignModal({
                   label="Ville"
                   hint="(optionnel, affiché publiquement)"
                   type="text"
+                  maxLength={MAX_CITY_LENGTH}
                   value={city}
                   onChange={(event) => setCity(event.target.value)}
                   placeholder="Où tu signes depuis"
@@ -178,6 +181,7 @@ export function SignModal({
                     hint={field.required ? undefined : '(optionnel)'}
                     required={field.required}
                     type="text"
+                    maxLength={MAX_ANSWER_LENGTH}
                     value={answers[field.index] ?? ''}
                     onChange={(event) =>
                       setAnswers((current) => ({ ...current, [field.index]: event.target.value }))

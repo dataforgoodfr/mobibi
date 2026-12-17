@@ -20,6 +20,8 @@ export const campaignFixture = {
   secondPetitionTitle: `E2E petition 2 ${run}`,
   draftInterpellationSlug: `e2e-draft-interpellation-${run}`,
   draftInterpellationTitle: `E2E draft interpellation ${run}`,
+  /** No target has an `area`, so « Autour de moi » must not show. */
+  noAreaInterpellationSlug: `e2e-no-area-interpellation-${run}`,
   targetOneName: `Alix Dupont ${run}`,
   targetTwoName: `Bao Nguyen ${run}`,
   timelineCurrentLabel: `Vote en commission ${run}`,
@@ -42,6 +44,8 @@ export const campaignFixture = {
 let orgId: number | undefined
 let interpellationId: number | undefined
 let draftInterpellationId: number | undefined
+let noAreaInterpellationId: number | undefined
+let noAreaTargetId: number | undefined
 let petitionId: number | undefined
 let secondPetitionId: number | undefined
 let targetOneId: number | undefined
@@ -114,14 +118,38 @@ export async function seedCampaignFixture(): Promise<void> {
   })
   draftInterpellationId = draftInterpellation.id
 
+  const noAreaInterpellation = await payload.create({
+    collection: 'interpellations',
+    data: {
+      organization: orgId,
+      slug: campaignFixture.noAreaInterpellationSlug,
+      status: 'active',
+      title: `E2E no-area interpellation ${run}`,
+    },
+  })
+  noAreaInterpellationId = noAreaInterpellation.id
+  const noAreaTarget = await payload.create({
+    collection: 'campaign-targets',
+    data: {
+      campaign: noAreaInterpellationId,
+      firstName: 'Claude',
+      lastName: `Martin ${run}`,
+      role: 'Sénateur',
+      channels: [{ type: 'email', value: `c.martin-${run}@example.com` }],
+    },
+  })
+  noAreaTargetId = noAreaTarget.id
+
   const targetOne = await payload.create({
     collection: 'campaign-targets',
     data: {
       campaign: interpellationId,
       firstName: 'Alix',
       lastName: `Dupont ${run}`,
-      role: 'Sénatrice',
+      role: 'Députée',
       politicalGroup: 'UC',
+      // Grenoble's circonscription, for the « Autour de moi » tests.
+      area: 'fr-circo:38-01',
       // One channel only: the interpeller modal skips its channel step here,
       // and the feedback field gives the declaration form something to snapshot.
       channels: [
@@ -268,6 +296,12 @@ export async function cleanupCampaignFixture(): Promise<void> {
   }
   if (draftInterpellationId) {
     await payload.delete({ collection: 'interpellations', id: draftInterpellationId })
+  }
+  if (noAreaTargetId) {
+    await payload.delete({ collection: 'campaign-targets', id: noAreaTargetId })
+  }
+  if (noAreaInterpellationId) {
+    await payload.delete({ collection: 'interpellations', id: noAreaInterpellationId })
   }
   if (petitionId) {
     await payload.delete({ collection: 'petitions', id: petitionId })

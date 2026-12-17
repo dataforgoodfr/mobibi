@@ -2,6 +2,7 @@ import type { Endpoint, PayloadRequest } from 'payload'
 import { ValidationError } from 'payload'
 
 import { consumeMagicLink, getServerURL, sendMagicLink } from '@/lib/magicLink'
+import { MAX_EMAIL_LENGTH, MAX_PSEUDO_LENGTH } from '@/lib/limits'
 import { isLocale, type Locale, PUBLIC_LOCALES } from '@/lib/locale'
 import type { MagicLink } from '@/payload-types'
 
@@ -38,7 +39,7 @@ export const readJsonBody = async (req: PayloadRequest): Promise<Record<string, 
  * The email always goes out (via whatever `payload.config.email` adapter is
  * configured — see `src/lib/email.ts`, which in dev logs the full body, link
  * included, to the console). Outside production the response ALSO carries the
- * raw token, so e2e tests can jump straight to `verifyMagicLinkRedirect`
+ * raw token, so e2e tests can jump straight to the confirm page
  * without a real inbox; no modal ever reads it, and a human developer copies
  * the link from the terminal like anyone else.
  */
@@ -61,6 +62,19 @@ export const issueMagicLink = async (
 
   if (!pseudo) {
     return Response.json({ error: 'Un pseudo est requis.' }, { status: 400 })
+  }
+
+  // Checked here, not left to the collections: those only run at redemption,
+  // after the email has gone out.
+  if (email.length > MAX_EMAIL_LENGTH) {
+    return Response.json({ error: 'Cette adresse email ne semble pas valide.' }, { status: 400 })
+  }
+
+  if (pseudo.length > MAX_PSEUDO_LENGTH) {
+    return Response.json(
+      { error: `Ton pseudo est trop long (${MAX_PSEUDO_LENGTH} caractères maximum).` },
+      { status: 400 },
+    )
   }
 
   let rawToken: string
@@ -91,36 +105,33 @@ export const requestMagicLink: Endpoint = {
 }
 
 /**
- * The URL a real emailed link points at. Always redirects — a citizen
- * clicking a link in their mail client expects to land back in the app, not
- * see raw JSON. Sets the session cookie on success and follows the
- * destination the intent decided (`performIntent`, in `src/lib/magicLink.ts`:
- * the locale's home for a plain login, the petition page for a signature); on
- * failure, redirects to the same locale's home with a query flag the UI can
- * read.
+ * Redeems the token POSTed by the confirm page. The destination comes from the
+ * row, never from this request.
  */
-export const verifyMagicLinkRedirect: Endpoint = {
+export const confirmMagicLink: Endpoint = {
   path: '/magic-link/verify',
-  method: 'get',
+  method: 'post',
   handler: async (req: PayloadRequest) => {
-    const url = new URL(req.url ?? '', 'http://localhost')
-    const token = url.searchParams.get('token')
-    // Only ever used for the *failure* redirect below, where there's no
-    // magic-link row left to read a trustworthy `lang` back from. On success,
-    // `result.redirectTo` — built from the row, not this request's query
-    // string — is what decides the destination.
-    const fallbackLang = readLang(url.searchParams.get('lang'))
+    // Login CSRF: SameSite=Lax doesn't stop a cross-site form from signing a
+    // visitor into an attacker's account. `Sec-Fetch-Site` also covers www
+    // redirects and `Origin: null`; `Origin` covers older browsers.
+    const sameOrigin =
+      req.headers.get('sec-fetch-site') === 'same-origin' ||
+      req.headers.get('origin') === new URL(getServerURL()).origin
+    if (!sameOrigin) {
+      return new Response('Forbidden', { status: 403 })
+    }
 
-    const result = token ? await consumeMagicLink(req, token) : null
+    const form = await req.formData?.().catch(() => null)
+    const token = form?.get('token')
+    const lang = readLang(form?.get('lang'))
 
-    const serverURL = getServerURL()
-    const destination = result
-      ? `${serverURL}${result.redirectTo}`
-      : `${serverURL}/${fallbackLang}?magicLink=expired`
+    const result = typeof token === 'string' && token ? await consumeMagicLink(req, token) : null
 
-    const headers = new Headers({ Location: destination })
+    const headers = new Headers({
+      Location: `${getServerURL()}${result?.redirectTo ?? `/${lang}?magicLink=expired`}`,
+    })
     if (result) headers.append('Set-Cookie', result.cookie)
-
-    return new Response(null, { status: 302, headers })
+    return new Response(null, { status: 303, headers })
   },
 }

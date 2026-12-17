@@ -1,5 +1,6 @@
 import type { Payload, PayloadRequest } from 'payload'
 
+import { readAnswers, type Answer } from '@/lib/answers'
 import type { Citizen } from '@/payload-types'
 
 export type RecentSignature = { pseudo: string; city?: string; createdAt: string }
@@ -16,7 +17,7 @@ export type RecentSignature = { pseudo: string; city?: string; createdAt: string
 export type PendingSignature = {
   petitionId: number
   city?: string
-  responses?: { label: string; value?: string }[]
+  responses?: Answer[]
 }
 
 /**
@@ -70,19 +71,10 @@ export const readPendingSignature = (value: unknown): PendingSignature | null =>
   const petitionId = Number(record.petitionId)
   if (!Number.isFinite(petitionId)) return null
 
-  const responses = Array.isArray(record.responses)
-    ? record.responses.flatMap((entry) => {
-        if (!entry || typeof entry !== 'object') return []
-        const { label, value: answer } = entry as Record<string, unknown>
-        if (typeof label !== 'string') return []
-        return [{ label, value: typeof answer === 'string' ? answer : undefined }]
-      })
-    : undefined
-
   return {
     petitionId,
     city: typeof record.city === 'string' ? record.city : undefined,
-    responses,
+    responses: readAnswers(record.responses),
   }
 }
 
@@ -91,7 +83,7 @@ export const readPendingSignature = (value: unknown): PendingSignature | null =>
  * for a citizen who already has a session) and by magic-link redemption
  * (`lib/magicLink.ts`, for one who didn't). A plain Local API create: the
  * one-signature-per-citizen rule (`collections/PetitionSignatures.ts`) and the
- * counter bump (`hooks/counters.ts`) are collection hooks, so both paths get
+ * counter bump (`hooks/counters.ts`) live on the collection, so both paths get
  * them for free — and a duplicate throws a `ValidationError` here, which each
  * caller handles in its own way.
  */
