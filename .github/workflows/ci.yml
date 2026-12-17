@@ -12,6 +12,8 @@ jobs:
   static:
     name: Format, lint & types
     runs-on: ubuntu-latest
+    env:
+      PAYLOAD_SECRET: ci-secret-not-for-production
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -23,6 +25,8 @@ jobs:
       - run: pnpm exec prettier --check .
       - run: pnpm lint
       - run: pnpm exec tsc --noEmit
+      - name: Check that the generated types are up to date
+        run: pnpm generate:types && git diff --exit-code src/payload-types.ts
 
   test:
     name: Integration & e2e tests
@@ -54,6 +58,16 @@ jobs:
           node-version: '22'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+
+      # Read by the area tests and the app; not versioned (data/README.md).
+      - uses: actions/cache@v4
+        id: circos
+        with:
+          path: data/out/circos.geojson
+          key: circos-${{ hashFiles('data/build_circos.py') }}
+      - if: steps.circos.outputs.cache-hit != 'true'
+        run: pipx install uv && cd data && uv run build_circos.py
+
       - run: pnpm test:int
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
