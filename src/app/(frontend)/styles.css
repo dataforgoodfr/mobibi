@@ -12,9 +12,12 @@
   --paper: #f7f3ea;
   --card: #ffffff;
   --ink: #1c2a52;
-  --accent: #e8542b;
+  /* mobibi's own, for the logo. Everything else uses `--accent`, which an
+     organization's pages override with `--org-accent` ([organization]/layout.tsx). */
+  --brand-accent: #e8542b;
+  --accent: var(--org-accent, var(--brand-accent));
   --accent-2: #f4c542;
-  --soft: #fbe6d6;
+  --soft: color-mix(in srgb, var(--accent) 15%, white);
   --ink-60: #1c2a5299;
   --ink-12: #1c2a521f;
   --ok: #1fbf6b;
@@ -140,6 +143,7 @@ textarea::placeholder {
   --color-ink: var(--ink);
   --color-accent: var(--accent);
   --color-accent-2: var(--accent-2);
+  --color-brand-accent: var(--brand-accent);
   --color-soft: var(--soft);
   --color-ink-60: var(--ink-60);
   --color-ink-12: var(--ink-12);

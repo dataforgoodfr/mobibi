@@ -16,7 +16,7 @@ export function Logo({ lang, className }: { lang: Locale; className?: string }) 
       )}
     >
       mob
-      <Dot color="var(--accent)">i</Dot>b<Dot color="var(--accent-2)">i</Dot>
+      <Dot color="var(--brand-accent)">i</Dot>b<Dot color="var(--accent-2)">i</Dot>
     </Link>
   )
 }

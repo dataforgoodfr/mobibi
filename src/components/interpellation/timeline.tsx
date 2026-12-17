@@ -17,7 +17,7 @@ export function Timeline({ steps }: { steps: TimelineStep[] }) {
             const railColor = step.state === 'upcoming' ? 'bg-ink-12' : 'bg-ink'
             const dotColor =
               step.state === 'current'
-                ? 'bg-accent shadow-[0_0_0_5px_rgba(232,84,43,0.2)]'
+                ? 'bg-accent shadow-[0_0_0_5px_color-mix(in_srgb,var(--accent)_20%,transparent)]'
                 : step.state === 'done'
                   ? 'bg-ink'
                   : 'bg-card'
