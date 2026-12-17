@@ -87,5 +87,10 @@ test.describe('Citizen auth', () => {
 
     await expect(page.getByText(`Twice ${run}`)).toBeVisible({ timeout: 15000 })
     expect(posts).toBe(1)
+
+    // Reopening the email's link must not tell them to start again.
+    await page.goto(`/fr/connexion/confirmer?token=${devToken}`)
+    await expect(page.getByText('Ce lien a déjà été utilisé.')).toBeVisible()
+    await expect(page.getByText("Ce lien n'est plus valide")).not.toBeVisible()
   })
 })

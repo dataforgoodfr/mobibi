@@ -6,7 +6,7 @@ import { Card } from '@/components/brand/card'
 import { Display } from '@/components/brand/display'
 import { Button } from '@/components/ui/button'
 import type { Locale } from '@/lib/locale'
-import { peekMagicLink } from '@/lib/magicLink'
+import { deadLinkRedirect, peekMagicLink } from '@/lib/magicLink'
 import config from '@payload-config'
 
 export const dynamic = 'force-dynamic'
@@ -37,7 +37,7 @@ export default async function ConfirmMagicLinkPage({
   const req = await createLocalReq({}, await getPayload({ config }))
 
   const link = typeof token === 'string' && token ? await peekMagicLink(req, token) : null
-  if (!link) redirect(`/${lang}?magicLink=expired`)
+  if (!link) redirect(await deadLinkRedirect(req, token, lang))
 
   return (
     <main className="mx-auto max-w-[520px] px-6 py-[var(--section-y)]">

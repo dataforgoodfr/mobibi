@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react'
 // A `Map`, not an object: the key comes from the URL, and `__proto__` must miss.
 const MESSAGES = new Map([
   ['expired', "Ce lien n'est plus valide. Recommence pour en recevoir un nouveau."],
+  // Neither « start again » nor « it was recorded »: the first click may have ended in `closed`.
+  ['used', 'Ce lien a déjà été utilisé.'],
   ['closed', "Cette campagne n'est pas ouverte, ta participation n'a pas été enregistrée."],
   [
     'gone',

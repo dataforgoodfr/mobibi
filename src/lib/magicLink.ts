@@ -180,8 +180,6 @@ const claimMagicLink = async (req: PayloadRequest, id: number | string): Promise
  * which is what keeps this from being an open redirect.
  *
  * A missing or draft campaign has no public page, so those land on the home.
- * `?magicLink=…` says why nothing was written: `closed`, or whatever `write`
- * returns. A closed campaign is not flagged if the action is `alreadyDone`.
  */
 const writeIfActive = async (
   req: PayloadRequest,
@@ -220,10 +218,6 @@ const writeIfActive = async (
  * should land. Called from `consumeMagicLink` only, on the far side of the
  * atomic claim — so a link that loses the single-use race performs no write,
  * and one click can never count twice.
- *
- * Both write arms go through `writeIfActive` above, which keeps the
- * destination out of request-controlled input — the same reasoning as the
- * comment on `createMagicLink` about `lang`.
  */
 const performIntent = async (
   req: PayloadRequest,
@@ -284,16 +278,34 @@ const performIntent = async (
   }
 }
 
-/** The link a raw token points at, only if it is still redeemable. Writes nothing. */
-const findUsableLink = async (req: PayloadRequest, rawToken: string) => {
+/** The link a raw token points at, redeemable or not. Writes nothing. */
+const findLink = async (req: PayloadRequest, rawToken: string) => {
   const { docs } = await req.payload.find({
     collection: 'magic-links',
     where: { tokenHash: { equals: hashToken(rawToken) } },
     limit: 1,
     req,
   })
-  const link = docs[0]
+  return docs[0] as MagicLink | undefined
+}
+
+/** The same, only if it is still redeemable. */
+const findUsableLink = async (req: PayloadRequest, rawToken: string) => {
+  const link = await findLink(req, rawToken)
   return link && !link.usedAt && new Date(link.expiresAt) >= new Date() ? link : null
+}
+
+/**
+ * Where a link that cannot be redeemed lands. A used one is told apart: asking
+ * that citizen to start again would count a repeatable interpellation twice.
+ */
+export const deadLinkRedirect = async (
+  req: PayloadRequest,
+  rawToken: unknown,
+  lang: Locale,
+): Promise<string> => {
+  const link = typeof rawToken === 'string' && rawToken ? await findLink(req, rawToken) : undefined
+  return `/${lang}?magicLink=${link?.usedAt ? 'used' : 'expired'}`
 }
 
 /** `jeanne@exemple.org` → `j•••@exemple.org` : enough to recognise one's own address. */

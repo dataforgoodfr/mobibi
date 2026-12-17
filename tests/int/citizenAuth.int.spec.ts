@@ -3,7 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { confirmMagicLink } from '@/endpoints/magicLink'
 import { citizenSessionStrategy } from '@/lib/citizenSession'
-import { consumeMagicLink, createMagicLink, maskEmail, peekMagicLink } from '@/lib/magicLink'
+import {
+  consumeMagicLink,
+  createMagicLink,
+  deadLinkRedirect,
+  maskEmail,
+  peekMagicLink,
+} from '@/lib/magicLink'
 import config from '@/payload.config'
 
 let payload: Payload
@@ -79,6 +85,9 @@ describe('magic link', () => {
 
     const result = await consumeMagicLink(req, rawToken)
     expect(result).toBeNull()
+    expect(await deadLinkRedirect(req, rawToken, 'fr')).toBe('/fr?magicLink=expired')
+    expect(await deadLinkRedirect(req, 'unknown', 'fr')).toBe('/fr?magicLink=expired')
+    expect(await deadLinkRedirect(req, undefined, 'fr')).toBe('/fr?magicLink=expired')
   })
 
   it('reuses the existing citizen on a second sign-in and does not overwrite an existing pseudo', async () => {
@@ -163,9 +172,9 @@ describe('magic link', () => {
     expect(created).toHaveLength(1)
     citizenIds.push(created[0].id)
 
-    // Single-use, and a used link on either step goes to the expired redirect.
+    // Single-use, and a used link is not reported as expired: that message says to start again.
     const again = await post()
-    expect(again.headers.get('location')).toContain('/fr?magicLink=expired')
+    expect(again.headers.get('location')).toContain('/fr?magicLink=used')
     expect(again.headers.get('set-cookie')).toBeNull()
     expect(await peekMagicLink(req, rawToken)).toBeNull()
   })

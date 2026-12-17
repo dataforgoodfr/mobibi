@@ -66,6 +66,7 @@ test.describe('Frontend', () => {
 
   for (const [flag, message] of [
     ['expired', "Ce lien n'est plus valide"],
+    ['used', 'Ce lien a déjà été utilisé'],
     ['closed', "Cette campagne n'est pas ouverte"],
     ['gone', 'La personne à interpeller ne fait plus partie'],
   ]) {

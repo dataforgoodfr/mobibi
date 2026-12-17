@@ -1,7 +1,7 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 import { ValidationError } from 'payload'
 
-import { consumeMagicLink, getServerURL, sendMagicLink } from '@/lib/magicLink'
+import { consumeMagicLink, deadLinkRedirect, getServerURL, sendMagicLink } from '@/lib/magicLink'
 import { MAX_EMAIL_LENGTH, MAX_PSEUDO_LENGTH } from '@/lib/limits'
 import { isLocale, type Locale, PUBLIC_LOCALES } from '@/lib/locale'
 import type { MagicLink } from '@/payload-types'
@@ -106,8 +106,8 @@ export const requestMagicLink: Endpoint = {
 
 /**
  * Redeems the token POSTed by the confirm page. The destination comes from the
- * row, never from this request; a failure lands on the home with
- * `?magicLink=expired`, which `MagicLinkNotice` turns into a message.
+ * row, never from this request; a failure lands on the home with a
+ * `?magicLink=…` flag, which `MagicLinkNotice` turns into a message.
  */
 export const confirmMagicLink: Endpoint = {
   path: '/magic-link/verify',
@@ -129,9 +129,9 @@ export const confirmMagicLink: Endpoint = {
 
     const result = typeof token === 'string' && token ? await consumeMagicLink(req, token) : null
 
-    const headers = new Headers({
-      Location: `${getServerURL()}${result?.redirectTo ?? `/${lang}?magicLink=expired`}`,
-    })
+    const destination = result?.redirectTo ?? (await deadLinkRedirect(req, token, lang))
+
+    const headers = new Headers({ Location: `${getServerURL()}${destination}` })
     if (result) headers.append('Set-Cookie', result.cookie)
     return new Response(null, { status: 303, headers })
   },
