@@ -4,6 +4,7 @@ import { isAdmin, isAdminOrSelf } from '@/access'
 import { citizenSessionStrategy, CITIZEN_SESSION_TTL_SECONDS } from '@/lib/citizenSession'
 import { logoutCitizen } from '@/endpoints/citizenSession'
 import { confirmMagicLink, requestMagicLink } from '@/endpoints/magicLink'
+import { MAX_PSEUDO_LENGTH } from '@/lib/limits'
 
 /**
  * Public-site accounts. Separate from `users` (the admin panel login) so the two
@@ -55,6 +56,7 @@ export const Citizens: CollectionConfig = {
       name: 'pseudo',
       type: 'text',
       required: true,
+      maxLength: MAX_PSEUDO_LENGTH,
       admin: { description: 'Display name. Publicly visible.' },
     },
     {

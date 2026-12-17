@@ -2,6 +2,7 @@ import type { Endpoint, PayloadRequest } from 'payload'
 import { ValidationError } from 'payload'
 
 import { consumeMagicLink, getServerURL, sendMagicLink } from '@/lib/magicLink'
+import { MAX_EMAIL_LENGTH, MAX_PSEUDO_LENGTH } from '@/lib/limits'
 import { isLocale, type Locale, PUBLIC_LOCALES } from '@/lib/locale'
 import type { MagicLink } from '@/payload-types'
 
@@ -61,6 +62,19 @@ export const issueMagicLink = async (
 
   if (!pseudo) {
     return Response.json({ error: 'Un pseudo est requis.' }, { status: 400 })
+  }
+
+  // Checked here, not left to the collections: those only run at redemption,
+  // after the email has gone out.
+  if (email.length > MAX_EMAIL_LENGTH) {
+    return Response.json({ error: 'Cette adresse email ne semble pas valide.' }, { status: 400 })
+  }
+
+  if (pseudo.length > MAX_PSEUDO_LENGTH) {
+    return Response.json(
+      { error: `Ton pseudo est trop long (${MAX_PSEUDO_LENGTH} caractères maximum).` },
+      { status: 400 },
+    )
   }
 
   let rawToken: string
