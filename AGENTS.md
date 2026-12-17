@@ -83,6 +83,7 @@ Collections in `src/collections/`. Field and collection names are English; conte
 
 - **`pnpm test:int`** : Vitest, `tests/int/`. Integration tests through Payload's Local API.
 - **`pnpm test:e2e`** : Playwright, `tests/e2e/`. Stop `pnpm dev` first — Next allows one dev server per directory, and `reuseExistingServer` is false so the suite always starts its own.
+- **`pnpm test:migrations`** : migrate → seed → down → up on a throwaway database, then the same with the base branch's migrations and seed already in, so a new migration meets existing rows. CI also fails when a collection changed without its migration (`.github/workflows/migrations.yml`).
 - **Separate database** : both suites run against `DATABASE_URL_TEST` (see `.env.example`), not the dev database. `vitest.setup.ts` and `playwright.config.ts` each override `DATABASE_URL` before Payload's config is imported.
 - **Fixtures clean up after themselves** : each run suffixes slugs and emails with a timestamp and deletes its own rows.
 
