@@ -35,7 +35,7 @@ export function PetitionBody({
             </Sticker>
             <div>
               <div className="text-base font-extrabold text-ink">Merci, ta signature compte.</div>
-              <p className="m-0 text-sm text-ink-60">
+              <p className="m-0 text-sm text-gray">
                 Le plus utile maintenant&nbsp;: en parler autour de toi.
               </p>
             </div>
@@ -45,10 +45,10 @@ export function PetitionBody({
 
       <section className="mx-auto grid max-w-[var(--container-max)] gap-[var(--gap)] px-6 pt-6.5 min-[860px]:grid-cols-[1.5fr_1fr]">
         <Card className="p-[var(--pad)]">
-          <Display as="h2" opsz={28} className="mb-2.5 text-2xl">
+          <Display as="h2" className="mb-2.5 text-2xl">
             Le texte qu&apos;on signe
           </Display>
-          <RichText data={campaign.text} className="text-[0.97rem] text-ink-60" />
+          <RichText data={campaign.text} className="text-gray" />
 
           {campaign.recentSignatures.length > 0 && (
             <div className="mt-6 border-t border-ink-12 pt-5">
@@ -60,10 +60,10 @@ export function PetitionBody({
                     <span className="text-sm font-semibold text-ink">
                       {signature.pseudo}
                       {signature.city && (
-                        <span className="font-normal text-ink-60"> · {signature.city}</span>
+                        <span className="font-normal text-gray"> · {signature.city}</span>
                       )}
                     </span>
-                    <span className="ml-auto text-xs font-semibold text-ink-60">
+                    <span className="ml-auto text-xs font-semibold text-gray">
                       {formatRelativeTime(signature.createdAt, lang)}
                     </span>
                   </li>
@@ -74,10 +74,10 @@ export function PetitionBody({
         </Card>
 
         <Card className="self-start p-[var(--pad)]">
-          <Display as="h2" opsz={28} className="mb-1 text-2xl">
+          <Display as="h2" className="mb-1 text-2xl">
             Nos paliers
           </Display>
-          <p className="m-0 mb-4 text-sm text-ink-60">
+          <p className="m-0 mb-4 text-sm text-gray">
             Chaque seuil débloque une nouvelle étape de la lutte.
           </p>
           <div className="flex flex-col">
@@ -97,7 +97,7 @@ export function PetitionBody({
                     className={
                       reached
                         ? 'grid size-6.5 shrink-0 place-items-center rounded-full bg-accent text-xs font-extrabold text-white'
-                        : 'grid size-6.5 shrink-0 place-items-center rounded-full bg-soft text-xs font-extrabold text-ink-60'
+                        : 'grid size-6.5 shrink-0 place-items-center rounded-full bg-soft text-xs font-extrabold text-gray'
                     }
                   >
                     {reached ? '✓' : index + 1}
@@ -106,7 +106,7 @@ export function PetitionBody({
                     <div className="text-sm font-extrabold text-ink">
                       {formatCount(tier.threshold, lang)} signatures
                     </div>
-                    <div className="text-[0.8rem] text-ink-60">{tier.label}</div>
+                    <div className="text-[0.8rem] text-gray">{tier.label}</div>
                   </div>
                   {active ? (
                     <Pill tone="accent">en cours</Pill>
@@ -120,14 +120,14 @@ export function PetitionBody({
         </Card>
       </section>
 
-      <section className="mx-auto max-w-[var(--container-max)] px-6 pt-[var(--section-y)] pb-[var(--section-y)]">
+      <section className="mx-auto max-w-[var(--container-max)] px-6 pt-[var(--section-y)]">
         <Card className="border-ink bg-ink p-10 text-center text-paper">
           {/* `text-paper`: `Display` defaults to `text-ink`, invisible on this
               card's dark background — overridden here, then the second
-              sentence overrides back to `text-accent-2`. */}
-          <Display as="h2" opsz={40} className="text-[2.5rem] text-paper">
+              sentence overrides back to `text-yellow`. */}
+          <Display as="h2" className="text-[clamp(1.75rem,4vw,2.5rem)] text-paper">
             On est déjà {formatCount(campaign.count, lang)}.{' '}
-            <span className="text-accent-2">Manque plus que toi.</span>
+            <span className="text-yellow">Manque plus que toi.</span>
           </Display>
           {signing.hasSigned ? (
             // `border-paper text-paper` for the same reason as the `Display`

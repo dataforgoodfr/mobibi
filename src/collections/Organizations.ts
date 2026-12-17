@@ -40,7 +40,7 @@ export const Organizations: CollectionConfig = {
       admin: {
         position: 'sidebar',
         description:
-          "Main colour of the organization's pages, hex (e.g. #0f7a5a). Light colours are refused. Empty: mobibi's orange.",
+          "Main colour of the organization's pages, hex (e.g. #0f7a5a). Light colours are refused. Empty: mobibi's colours.",
       },
       validate: validateOrganizationColor,
     },

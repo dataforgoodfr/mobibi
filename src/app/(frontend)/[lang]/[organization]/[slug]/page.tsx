@@ -58,7 +58,7 @@ export default async function CampaignPage({
       : EMPTY_SUBMISSIONS
 
   return (
-    <div>
+    <div data-type={campaign.type}>
       <CampaignHeader campaign={campaign} lang={lang} signing={signing} mine={mine} />
 
       {campaign.type === 'interpellation' && (

@@ -128,7 +128,8 @@ export function SignModal({
       }}
     >
       <DialogTrigger render={trigger} />
-      <DialogContent>
+      {/* Rendered in the body, outside the page's own `data-type`. */}
+      <DialogContent data-type="petition">
         {step === 'form' && (
           <>
             <DialogHeader>
@@ -198,7 +199,7 @@ export function SignModal({
                 >
                   {citizen ? '✍️ Signer maintenant' : '✍️ Signer — recevoir mon lien'}
                 </Button>
-                <p className="m-0 text-[0.78rem] leading-normal font-medium text-ink-60">
+                <p className="m-0 text-[0.78rem] leading-normal font-medium text-gray">
                   Une adresse = une signature. On vérifie ton email en envoyant un lien à cliquer.
                   <br />
                   On ne partage jamais tes données avec des tiers, seule l&apos;association derrière
@@ -216,7 +217,7 @@ export function SignModal({
             </DialogHeader>
             <DialogBody className="text-center">
               <div className="text-4xl">✉️</div>
-              <p className="mx-auto mt-3 mb-0 max-w-80 text-[0.95rem] font-medium text-ink-60">
+              <p className="mx-auto mt-3 mb-0 max-w-80 text-[0.95rem] font-medium text-gray">
                 Clique sur le lien envoyé à <b className="text-ink">{email}</b> pour valider ta
                 signature — il est valable 30 minutes. Ta signature ne compte qu&apos;une fois le
                 lien cliqué.
@@ -234,7 +235,7 @@ export function SignModal({
               <Sticker tone="accent" rotate={-4}>
                 signature enregistrée
               </Sticker>
-              <p className="mx-auto mt-4 mb-0 max-w-96 text-[0.95rem] font-medium text-ink-60">
+              <p className="mx-auto mt-4 mb-0 max-w-96 text-[0.95rem] font-medium text-gray">
                 Ta voix rejoint toutes les autres. Le plus utile maintenant&nbsp;: en parler autour
                 de toi.
               </p>

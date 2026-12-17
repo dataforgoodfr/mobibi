@@ -67,7 +67,9 @@ export function LoginModal({ lang }: { lang: Locale }) {
 
   return (
     <Dialog onOpenChange={(next) => !next && reset()}>
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>Se connecter</DialogTrigger>
+      <DialogTrigger render={<Button variant="outline" size="sm" className="font-bold" />}>
+        Se connecter
+      </DialogTrigger>
       <DialogContent>
         {step === 'form' && (
           <>
@@ -116,7 +118,7 @@ export function LoginModal({ lang }: { lang: Locale }) {
                   Recevoir mon lien de connexion
                 </Button>
                 {/* No privacy policy page exists yet — plain text, not a dead link, until one does. */}
-                <p className="m-0 text-[0.78rem] leading-normal font-medium text-ink-60">
+                <p className="m-0 text-[0.78rem] leading-normal font-medium text-gray">
                   On ne partage jamais tes données avec des tiers, seule l&apos;association derrière
                   la campagne à laquelle tu participes y a accès.
                 </p>
@@ -132,7 +134,7 @@ export function LoginModal({ lang }: { lang: Locale }) {
             </DialogHeader>
             <DialogBody className="text-center">
               <div className="text-4xl">✉️</div>
-              <p className="mx-auto mt-3 mb-0 max-w-80 text-[0.95rem] font-medium text-ink-60">
+              <p className="mx-auto mt-3 mb-0 max-w-80 text-[0.95rem] font-medium text-gray">
                 On a envoyé un lien à <b className="text-ink">{email}</b>. Clique dessus pour te
                 connecter — il est valable 30 minutes.
               </p>

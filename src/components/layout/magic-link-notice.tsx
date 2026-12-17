@@ -40,7 +40,7 @@ function Notice({ pathname }: { pathname: string }) {
   return (
     <div
       role="alert"
-      className="border-b-[length:var(--bd-w)] border-ink bg-accent-2 text-sm font-extrabold"
+      className="border-b-[length:var(--bd-w)] border-ink bg-yellow text-sm font-extrabold"
     >
       <div className="mx-auto flex max-w-[var(--container-max)] items-center justify-between gap-4 px-6 py-3">
         <p>{message}</p>

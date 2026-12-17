@@ -75,16 +75,22 @@ export function TargetList({
   return (
     <section className="mx-auto max-w-[var(--container-max)] px-6 pt-[var(--section-y)]">
       <div className="mb-2 flex flex-wrap items-end justify-between gap-4">
-        <Display as="h2" opsz={40} className="text-[2.5rem]">
+        <Display as="h2" className="text-[clamp(1.75rem,4vw,2.5rem)]">
           Choisis qui interpeller
         </Display>
-        <span className="max-w-90 text-sm font-semibold text-ink-60">
-          On te suggère de commencer par les <b className="text-ink">moins sollicité·es</b> —
-          c&apos;est là que ta voix change le plus.
-        </span>
+        <p className="max-w-90 text-sm">
+          On te suggère de commencer par{' '}
+          {hasAreas ? (
+            <b>les élu·es autour de toi, pour avoir plus d&apos;impact.</b>
+          ) : (
+            <>
+              les <b>moins sollicité·es</b> : c&apos;est là que ta voix change le plus.
+            </>
+          )}
+        </p>
       </div>
 
-      <div className="my-5 flex flex-wrap items-center gap-3">
+      <div className="mt-5 mb-10 flex flex-wrap items-center gap-3">
         <div className="relative min-w-60 flex-1">
           <label htmlFor="target-search" className="sr-only">
             Chercher une cible par nom, groupe ou département
@@ -92,7 +98,7 @@ export function TargetList({
           <Search
             aria-hidden
             size={18}
-            className="absolute top-1/2 left-4 -translate-y-1/2 text-ink-60"
+            className="absolute top-1/2 left-4 -translate-y-1/2 text-gray"
           />
           <input
             id="target-search"
@@ -100,7 +106,7 @@ export function TargetList({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Chercher par nom, groupe, département…"
-            className="w-full rounded-[var(--radius)] border-[length:var(--bd-w)] border-ink bg-card py-3.5 pr-4 pl-11 text-[0.97rem] font-semibold text-ink outline-none"
+            className="w-full rounded-full border-[length:var(--bd-w)] border-ink bg-card py-3 pr-4 pl-11 text-sm font-semibold text-ink outline-none"
           />
         </div>
         <ToggleGroup
@@ -126,12 +132,12 @@ export function TargetList({
         around.status === 'loading' ? (
           <AroundMeLoading />
         ) : around.status === 'error' ? (
-          <p role="alert" className="py-16 text-center font-semibold text-ink-60">
+          <p role="alert" className="py-16 text-center font-semibold text-gray">
             La recherche a échoué, réessaie dans un instant.
           </p>
         ) : null
       ) : sorted.length === 0 ? (
-        <p className="py-16 text-center font-semibold text-ink-60">
+        <p className="py-16 text-center font-semibold text-gray">
           {sort !== 'autour' || nearby.length > 0
             ? `Personne ne correspond à « ${query} ».`
             : 'Personne ne correspond à cette adresse.'}
