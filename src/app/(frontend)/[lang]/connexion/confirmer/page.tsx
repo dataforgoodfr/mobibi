@@ -45,7 +45,7 @@ export default async function ConfirmMagicLinkPage({
         <Display as="h1" className="text-[2rem]">
           {link.title}
         </Display>
-        <p className="mt-4 mb-0 font-medium text-ink-60">
+        <p className="mt-4 mb-0 font-medium text-gray">
           Tu vas te connecter en tant que <b className="break-words text-ink">{link.maskedEmail}</b>
         </p>
         <form id={FORM_ID} method="post" action="/api/citizens/magic-link/verify" className="mt-7">
@@ -55,7 +55,7 @@ export default async function ConfirmMagicLinkPage({
             Confirmer
           </Button>
         </form>
-        <p className="mt-5 mb-0 text-sm font-medium text-ink-60">
+        <p className="mt-5 mb-0 text-sm font-medium text-gray">
           Ce n&apos;est pas ton adresse&nbsp;? Ferme cette page.
         </p>
       </Card>

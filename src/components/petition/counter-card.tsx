@@ -64,12 +64,12 @@ export function CounterCard({
   return (
     <Card className="p-[var(--pad)] text-center">
       <div
-        className="font-display text-[clamp(64px,10vw,128px)] leading-[0.85] tracking-[-0.02em] text-accent"
+        className="text-[clamp(3rem,7vw,5rem)] leading-none font-extrabold text-accent"
         data-testid="petition-count"
       >
         {formatCount(displayed, lang)}
       </div>
-      <div className="mt-2 text-sm font-bold text-ink-60">signatures et ça continue de monter</div>
+      <div className="mt-2 text-sm font-bold text-gray">signatures et ça continue de monter</div>
 
       {nextTier && (
         <div className="mt-5">
@@ -78,7 +78,7 @@ export function CounterCard({
               <ProgressIndicator />
             </ProgressTrack>
           </Progress>
-          <div className="mt-2 text-[0.85rem] font-bold text-ink-60">
+          <div className="mt-2 text-[0.85rem] font-bold text-gray">
             {remaining > 0 ? (
               <>
                 Prochain palier : {formatCount(nextTier.threshold, lang)} — « {nextTier.label} » ·
@@ -112,7 +112,7 @@ export function CounterCard({
           }
         />
       )}
-      <div className="mt-2.5 text-xs font-semibold text-ink-60">
+      <div className="mt-2.5 text-xs font-semibold text-gray">
         Gratuit · sans pub · email vérifié par lien magique
       </div>
     </Card>

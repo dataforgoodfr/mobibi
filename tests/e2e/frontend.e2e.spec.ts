@@ -302,12 +302,8 @@ test.describe('Frontend', () => {
     await expect(page.getByTestId('my-submission-count')).toContainText('1 de toi')
     await search().fill('Bao')
     await expect(count(campaignFixture.targetTwoName)).toHaveText('2')
-    // Signed in now: the card carries the citizen's own mark, and its CTA says
-    // a repeat is welcome rather than repeating the first-time wording.
-    await expect(card(campaignFixture.targetTwoName).getByTestId('target-done')).toBeVisible()
-    await expect(
-      card(campaignFixture.targetTwoName).getByRole('button', { name: 'Relancer' }),
-    ).toBeVisible()
+    // Signed in now: the button says it is done, but a repeat is still possible.
+    await expect(card(campaignFixture.targetTwoName).getByTestId('target-done')).toBeEnabled()
 
     // Still signed in, and target one has a single channel — so the flow skips
     // the choice step and opens straight on the message.

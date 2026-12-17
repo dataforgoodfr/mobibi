@@ -25,7 +25,7 @@ export function CitizenMenu({ citizen }: { citizen: CitizenIdentity }) {
   return (
     <div className="flex items-center gap-2.5">
       <InitialsAvatar name={citizen.pseudo} size={30} />
-      <span className="text-sm font-extrabold text-ink">{citizen.pseudo}</span>
+      <span className="hidden text-sm font-extrabold text-ink sm:inline">{citizen.pseudo}</span>
       <Button variant="ghost" size="sm" onClick={logout} disabled={loading}>
         Se déconnecter
       </Button>

@@ -2,7 +2,7 @@ import type { Payload, Where } from 'payload'
 
 import type { CampaignStatus } from '@/fields/campaign'
 import type { Locale } from '@/lib/locale'
-import { mapOrganization, type OrganizationSummary } from '@/lib/organizations'
+import { mapOrganization, ORGANIZATION_SELECT, type OrganizationSummary } from '@/lib/organizations'
 import { resolveTarget, type ResolvedTarget } from '@/lib/resolveTarget'
 import { listRecentSignatures, type RecentSignature } from '@/lib/signatures'
 import type { Interpellation, Media, Organization, Petition } from '@/payload-types'
@@ -75,6 +75,9 @@ const resolveOrganization = (organization: number | Organization): CampaignOrgan
 
   return mapOrganization(organization)
 }
+
+/** `depth: 2` reaches the organization's logo: at 1 it is only an id. */
+const WITH_ORGANIZATION = { depth: 2, populate: { organizations: ORGANIZATION_SELECT } } as const
 
 const resolvePhoto = (photo: number | Media | null | undefined): string | undefined =>
   photo && typeof photo === 'object' ? (photo.url ?? undefined) : undefined
@@ -168,7 +171,7 @@ export const listActiveCampaigns = async (
     payload.find({
       collection: 'interpellations',
       where,
-      depth: 1,
+      ...WITH_ORGANIZATION,
       limit: 100,
       sort: '-createdAt',
       locale,
@@ -176,7 +179,7 @@ export const listActiveCampaigns = async (
     payload.find({
       collection: 'petitions',
       where,
-      depth: 1,
+      ...WITH_ORGANIZATION,
       limit: 100,
       sort: '-createdAt',
       locale,
@@ -215,8 +218,8 @@ export const getCampaign = async (
   }
 
   const [interpellations, petitions] = await Promise.all([
-    payload.find({ collection: 'interpellations', where, depth: 1, limit: 1, locale }),
-    payload.find({ collection: 'petitions', where, depth: 1, limit: 1, locale }),
+    payload.find({ collection: 'interpellations', where, ...WITH_ORGANIZATION, limit: 1, locale }),
+    payload.find({ collection: 'petitions', where, ...WITH_ORGANIZATION, limit: 1, locale }),
   ])
 
   const petition = petitions.docs[0]

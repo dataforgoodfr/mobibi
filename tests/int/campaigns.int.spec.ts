@@ -140,6 +140,20 @@ describe('listActiveCampaigns', () => {
     expect(petition?.nextTier).toEqual({ threshold: 1000, label: 'On démarre' })
   })
 
+  it("loads the organization's logo, not only its id", async () => {
+    const logo = await payload.create({
+      collection: 'media',
+      data: { alt: 'Logo' },
+      filePath: 'public/logo-mini.svg',
+    })
+    await payload.update({ collection: 'organizations', id: orgId, data: { logo: logo.id } })
+
+    const [campaign] = await listActiveCampaigns(payload, 'fr', `test-org-${run}`)
+    expect(campaign.organization.logoUrl).toBe(logo.url)
+
+    await payload.delete({ collection: 'media', id: logo.id })
+  })
+
   it('sums counts per campaign type for the home hero', async () => {
     const campaigns = await listActiveCampaigns(payload, 'fr')
     const totals = campaignTotals(campaigns)
