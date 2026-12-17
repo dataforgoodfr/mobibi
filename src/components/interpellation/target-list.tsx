@@ -7,7 +7,6 @@ import { Display } from '@/components/brand/display'
 import {
   AroundMe,
   AroundMeLoading,
-  MUNICIPALITY_HINT,
   type AroundMeState,
 } from '@/components/interpellation/around-me'
 import { TargetCard } from '@/components/interpellation/target-card'
@@ -42,8 +41,10 @@ export function TargetList({
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('moins')
   const [around, setAround] = useState<AroundMeState>({ status: 'idle' })
+  // Without any area, every address would match nobody.
+  const hasAreas = useMemo(() => targets.some((target) => target.area), [targets])
 
-  // The address tab narrows the list first, so the empty state can tell « no élu·e here » from « no such name ».
+  // The address tab narrows the list first, so the empty state can tell « no one at this address » from « no such name ».
   const nearby = useMemo(
     () =>
       sort !== 'autour'
@@ -115,7 +116,7 @@ export function TargetList({
         >
           <ToggleGroupItem value="moins">Moins sollicité·es</ToggleGroupItem>
           <ToggleGroupItem value="plus">Plus sollicité·es</ToggleGroupItem>
-          <ToggleGroupItem value="autour">Autour de moi</ToggleGroupItem>
+          {hasAreas && <ToggleGroupItem value="autour">Autour de moi</ToggleGroupItem>}
         </ToggleGroup>
       </div>
 
@@ -133,9 +134,7 @@ export function TargetList({
         <p className="py-16 text-center font-semibold text-ink-60">
           {sort !== 'autour' || nearby.length > 0
             ? `Personne ne correspond à « ${query} ».`
-            : around.status === 'done' && around.municipality
-              ? MUNICIPALITY_HINT // a commune's centre point often misses the right circonscription
-              : 'Aucun·e élu·e de cette campagne ne vous représente.'}
+            : 'Personne ne correspond à cette adresse.'}
         </p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-[var(--gap)]">
