@@ -1,7 +1,5 @@
 import Image from 'next/image'
 
-import dataForGood from './data-for-good.png'
-
 export function Footer() {
   return (
     <footer className="mt-[var(--section-y)] bg-ink text-paper">
@@ -19,7 +17,13 @@ export function Footer() {
             mobibi {new Date().getFullYear()} - un projet développé par
             {/* Negative margins: the file has wide empty borders. */}
             <a href="https://dataforgood.fr" className="-my-4 -mr-2">
-              <Image src={dataForGood} alt="Data For Good" width={174} height={62} />
+              <Image
+                src="/data-for-good.png"
+                alt="Data For Good"
+                width={174}
+                height={62}
+                unoptimized
+              />
             </a>
           </p>
         </div>
