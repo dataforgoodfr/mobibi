@@ -13,11 +13,11 @@
   --card: #ffffff;
   --ink: #1c2a52;
   /* mobibi's own, for the logo. Everything else uses `--accent`, which an
-     organization's pages override with `--org-accent` ([organization]/layout.tsx). */
+     organization's pages override with `--org-*` ([organization]/layout.tsx). */
   --brand-accent: #e8542b;
   --accent: var(--org-accent, var(--brand-accent));
   --accent-2: #f4c542;
-  --soft: color-mix(in srgb, var(--accent) 15%, white);
+  --soft: var(--org-soft, #fbe6d6);
   --ink-60: #1c2a5299;
   --ink-12: #1c2a521f;
   --ok: #1fbf6b;

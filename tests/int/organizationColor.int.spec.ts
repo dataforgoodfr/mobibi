@@ -20,12 +20,12 @@ describe('validateOrganizationColor', () => {
 })
 
 describe('organizationColorCss', () => {
-  it('sets the variable for a valid colour', () => {
-    expect(organizationColorCss('#2563eb')).toBe(':root{--org-accent:#2563eb}')
+  it('sets the variables for a valid colour', () => {
+    expect(organizationColorCss('#2563eb')).toContain('--org-accent:#2563eb;')
   })
 
   it.each([undefined, '#f4c542', 'red;}</style>'])(
-    'emits nothing for %s, so the CSS fallback applies',
+    'emits nothing for %s, so the CSS fallbacks apply',
     (color) => {
       expect(organizationColorCss(color)).toBe('')
     },

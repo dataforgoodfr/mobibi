@@ -26,4 +26,6 @@ export const validateOrganizationColor = (value: string | null | undefined): tru
  * back to mobibi's, and nothing but a hex colour reaches the CSS.
  */
 export const organizationColorCss = (color?: string): string =>
-  color && validateOrganizationColor(color) === true ? `:root{--org-accent:${color}}` : ''
+  color && validateOrganizationColor(color) === true
+    ? `:root{--org-accent:${color};--org-soft:color-mix(in srgb,${color} 15%,white)}`
+    : ''
