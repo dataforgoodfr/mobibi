@@ -76,24 +76,31 @@ export const createMagicLink = async (
 export const getServerURL = (): string =>
   process.env.PAYLOAD_PUBLIC_SERVER_URL || 'http://localhost:3000'
 
-/** Subject + first line per intent — the only thing that differs between the flows. */
-const EMAIL_COPY: Record<MagicLink['intent']['type'], { subject: string; lead: string }> = {
+/**
+ * The only thing that differs between the flows: the email's subject and first
+ * line, and the confirm page's title when it is not the subject.
+ */
+const INTENT_COPY: Record<
+  MagicLink['intent']['type'],
+  { subject: string; lead: string; title?: string }
+> = {
   login: {
     subject: 'Ton lien de connexion mobibi',
-    lead: 'Clique sur ce lien pour te connecter à mobibi',
+    title: 'Confirme ta connexion à mobibi',
+    lead: 'Ouvre ce lien puis clique sur « Confirmer » pour te connecter à mobibi',
   },
   'petition-signature': {
     subject: 'Confirme ta signature',
-    lead: 'Clique sur ce lien pour confirmer ta signature',
+    lead: 'Ouvre ce lien puis clique sur « Confirmer » pour valider ta signature',
   },
   'interpellation-submission': {
     subject: 'Confirme ton interpellation',
-    lead: 'Clique sur ce lien pour confirmer ton interpellation',
+    lead: 'Ouvre ce lien puis clique sur « Confirmer » pour valider ton interpellation',
   },
 }
 
 const emailCopy = (intent: MagicLink['intent'], verifyURL: string) => {
-  const { subject, lead } = EMAIL_COPY[intent.type]
+  const { subject, lead } = INTENT_COPY[intent.type]
   return {
     subject,
     text: `${lead} (valable 30 minutes) :\n\n${verifyURL}\n\nSi tu n'es pas à l'origine de cette demande, ignore ce message.`,
@@ -120,7 +127,7 @@ export const sendMagicLink = async (
 ): Promise<string> => {
   const { rawToken } = await createMagicLink(req, { email, pseudo, lang, intent })
 
-  const verifyURL = `${getServerURL()}/api/citizens/magic-link/verify?token=${encodeURIComponent(rawToken)}&lang=${encodeURIComponent(lang)}`
+  const verifyURL = `${getServerURL()}/${lang}/connexion/confirmer?token=${encodeURIComponent(rawToken)}`
 
   await req.payload.sendEmail({
     to: email,
@@ -135,13 +142,13 @@ export const sendMagicLink = async (
  * Every intent type carries them — they are supplied at request time and only
  * consumed at redemption time, whatever the pending action is.
  */
-const pendingLoginPayload = (intent: MagicLink['intent']): { pseudo?: string; lang?: Locale } => {
+const pendingLoginPayload = (intent: MagicLink['intent']): { pseudo?: string; lang: Locale } => {
   const value = intent.payload
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { lang: 'fr' }
   const record = value as Record<string, unknown>
   return {
     pseudo: typeof record.pseudo === 'string' ? record.pseudo : undefined,
-    lang: typeof record.lang === 'string' && isLocale(record.lang) ? record.lang : undefined,
+    lang: typeof record.lang === 'string' && isLocale(record.lang) ? record.lang : 'fr',
   }
 }
 
@@ -277,6 +284,35 @@ const performIntent = async (
   }
 }
 
+/** The link a raw token points at, only if it is still redeemable. Writes nothing. */
+const findUsableLink = async (req: PayloadRequest, rawToken: string) => {
+  const { docs } = await req.payload.find({
+    collection: 'magic-links',
+    where: { tokenHash: { equals: hashToken(rawToken) } },
+    limit: 1,
+    req,
+  })
+  const link = docs[0]
+  return link && !link.usedAt && new Date(link.expiresAt) >= new Date() ? link : null
+}
+
+/** `jeanne@exemple.org` → `j•••@exemple.org` : enough to recognise one's own address. */
+export const maskEmail = (email: string): string => email.replace(/^(.).*(?=@)/u, '$1•••')
+
+/**
+ * Read-only. The email lets a citizen spot a link to someone else's account;
+ * masked, as scanners see it too.
+ */
+export const peekMagicLink = async (
+  req: PayloadRequest,
+  rawToken: string,
+): Promise<{ title: string; maskedEmail: string } | null> => {
+  const link = await findUsableLink(req, rawToken)
+  if (!link) return null
+  const { subject, title = subject } = INTENT_COPY[link.intent.type]
+  return { title, maskedEmail: maskEmail(link.email) }
+}
+
 /**
  * Redeems a raw token: validates it, claims it (single-use), finds-or-creates
  * the citizen, establishes a session, and performs whatever action the link
@@ -289,16 +325,9 @@ export const consumeMagicLink = async (
   rawToken: string,
 ): Promise<{ citizen: Citizen; cookie: string; lang: Locale; redirectTo: string } | null> => {
   const { payload } = req
-  const tokenHash = hashToken(rawToken)
 
-  const { docs } = await payload.find({
-    collection: 'magic-links',
-    where: { tokenHash: { equals: tokenHash } },
-    limit: 1,
-    req,
-  })
-  const link = docs[0]
-  if (!link || link.usedAt || new Date(link.expiresAt) < new Date()) return null
+  const link = await findUsableLink(req, rawToken)
+  if (!link) return null
 
   // The atomic claim is the fix for the race above. Whoever loses it stops here.
   if (!(await claimMagicLink(req, link.id))) return null
@@ -343,8 +372,7 @@ export const consumeMagicLink = async (
   }
 
   const cookie = await createCitizenSession(req, citizen.id)
-  const resolvedLang = lang ?? 'fr'
-  const redirectTo = await performIntent(req, link.intent, citizen, resolvedLang)
+  const redirectTo = await performIntent(req, link.intent, citizen, lang)
 
-  return { citizen, cookie, lang: resolvedLang, redirectTo }
+  return { citizen, cookie, lang, redirectTo }
 }

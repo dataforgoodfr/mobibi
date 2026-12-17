@@ -1,8 +1,9 @@
 import { createLocalReq, getPayload, type Payload, type PayloadRequest } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { confirmMagicLink } from '@/endpoints/magicLink'
 import { citizenSessionStrategy } from '@/lib/citizenSession'
-import { consumeMagicLink, createMagicLink } from '@/lib/magicLink'
+import { consumeMagicLink, createMagicLink, maskEmail, peekMagicLink } from '@/lib/magicLink'
 import config from '@/payload.config'
 
 let payload: Payload
@@ -124,5 +125,87 @@ describe('magic link', () => {
   it('citizenSessionStrategy returns no user when no cookie is present', async () => {
     const authed = await citizenSessionStrategy.authenticate({ headers: new Headers(), payload })
     expect(authed.user).toBeNull()
+  })
+
+  it('opening a valid link writes nothing; the POST redeems it once', async () => {
+    const email = `citizen-auth-${run}-scan@example.com`
+    const { rawToken } = await createMagicLink(req, { email, pseudo: 'Sacha', lang: 'fr' })
+    const citizens = () =>
+      payload.find({ collection: 'citizens', where: { email: { equals: email } }, limit: 1 })
+
+    // A mail scanner's visit.
+    expect(await peekMagicLink(req, rawToken)).toEqual({
+      title: 'Confirme ta connexion à mobibi',
+      maskedEmail: 'c•••@example.com',
+    })
+    const { docs } = await payload.find({
+      collection: 'magic-links',
+      where: { email: { equals: email } },
+    })
+    expect(docs[0].usedAt).toBeFalsy()
+    expect((await citizens()).docs).toHaveLength(0)
+
+    const post = (origin: string | null = 'http://localhost:3000') =>
+      confirmMagicLink.handler({
+        ...req,
+        headers: new Headers(origin ? { origin } : {}),
+        formData: async () => new URLSearchParams({ token: rawToken, lang: 'fr' }),
+      } as unknown as PayloadRequest)
+    // A cross-site form post is refused and leaves the link unused.
+    expect((await post('https://evil.example')).status).toBe(403)
+    expect((await post(null)).status).toBe(403)
+    expect((await citizens()).docs).toHaveLength(0)
+
+    const ok = await post()
+    expect(ok.status).toBe(303)
+    expect(ok.headers.get('set-cookie')).toContain('citizen-token=')
+    const created = (await citizens()).docs
+    expect(created).toHaveLength(1)
+    citizenIds.push(created[0].id)
+
+    // Single-use, and a used link on either step goes to the expired redirect.
+    const again = await post()
+    expect(again.headers.get('location')).toContain('/fr?magicLink=expired')
+    expect(again.headers.get('set-cookie')).toBeNull()
+    expect(await peekMagicLink(req, rawToken)).toBeNull()
+  })
+
+  it('the confirm page is titled after the pending action', async () => {
+    const title = async (type: 'login' | 'petition-signature') => {
+      const email = `citizen-auth-${run}-title-${type}@example.com`
+      const intent = { type, payload: {} }
+      const { rawToken } = await createMagicLink(req, {
+        email,
+        pseudo: 'Sacha',
+        lang: 'fr',
+        intent,
+      })
+      return (await peekMagicLink(req, rawToken))?.title
+    }
+
+    expect(await title('login')).toBe('Confirme ta connexion à mobibi')
+    expect(await title('petition-signature')).toBe('Confirme ta signature')
+  })
+
+  it('masks everything but the first letter and the domain', () => {
+    expect(maskEmail('jeanne.martin@exemple.org')).toBe('j•••@exemple.org')
+    expect(maskEmail('j@exemple.org')).toBe('j•••@exemple.org')
+  })
+
+  it('the confirm POST trusts Sec-Fetch-Site when the Origin does not match the server URL', async () => {
+    // An unknown token: 303 means the request got past the check, 403 that it did not.
+    const status = async (site: string, origin: string) => {
+      const res = await confirmMagicLink.handler({
+        ...req,
+        headers: new Headers({ 'sec-fetch-site': site, origin }),
+        formData: async () => new URLSearchParams({ token: 'unknown' }),
+      } as unknown as PayloadRequest)
+      return res.status
+    }
+
+    expect(await status('same-origin', 'https://www.other-address.example')).toBe(303)
+    expect(await status('same-origin', 'null')).toBe(303)
+    expect(await status('same-site', 'https://other.other-address.example')).toBe(403)
+    expect(await status('cross-site', 'https://evil.example')).toBe(403)
   })
 })

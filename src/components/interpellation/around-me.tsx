@@ -7,11 +7,11 @@ export type AroundMeState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'done'; areas: string[]; municipality: boolean }
+  | { status: 'done'; areas: string[] }
 
 type Suggestion = { label: string; type: string; lat: number; lon: number }
 
-export const MUNICIPALITY_HINT = 'Ajoute ta rue pour un résultat plus précis'
+const MUNICIPALITY_HINT = 'Ajoute ta rue pour un résultat plus précis'
 
 const GEOCODER = 'https://data.geopf.fr/geocodage/search'
 
@@ -80,11 +80,7 @@ export function AroundMe({ onChange }: { onChange: (state: AroundMeState) => voi
       })
       if (!res.ok) throw new Error(String(res.status))
       const { areas } = (await res.json()) as { areas: { code: string }[] }
-      onChange({
-        status: 'done',
-        areas: areas.map((a) => a.code),
-        municipality: suggestion.type === 'municipality',
-      })
+      onChange({ status: 'done', areas: areas.map((a) => a.code) })
     } catch {
       // aborted = the citizen moved on; their newer input owns the state
       if (!controller.signal.aborted) onChange({ status: 'error' })

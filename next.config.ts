@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
     '/**': [
       './node_modules/.pnpm/@img+sharp-libvips-*/**/*',
       // read at runtime by `src/lib/areas.ts`, so the tracer cannot see it.
-      './data/map_circo_full.geojson',
+      './data/out/circos.geojson',
     ],
   },
   images: {

@@ -136,8 +136,8 @@ export const campaignPath = (lang: Locale, organizationSlug: string, slug: strin
 /**
  * Detail-only, so it lives here rather than in `resolvePetition`. The index
  * kept is the position in the RAW array, not in the filtered result: it is
- * what the signing form posts back and what `buildResponses`
- * (`endpoints/signPetition.ts`) looks the label up by. The two must agree on
+ * what the signing form posts back and what `snapshotAnswers`
+ * (`src/lib/answers.ts`) looks the label up by. The two must agree on
  * that — do not switch either to the filtered position.
  */
 const resolveAdditionalFields = (doc: Petition): CampaignAdditionalField[] =>

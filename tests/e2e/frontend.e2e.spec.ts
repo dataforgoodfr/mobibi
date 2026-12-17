@@ -157,15 +157,22 @@ test.describe('Frontend', () => {
     await page.getByLabel('Chercher une cible par nom, groupe ou département').fill('zzz')
 
     await expect(page.getByText('Personne ne correspond à « zzz ».')).toBeVisible()
-    await expect(page.getByText('ne vous représente')).not.toBeVisible()
+    await expect(page.getByText('Personne ne correspond à cette adresse.')).not.toBeVisible()
   })
 
-  test('« Autour de moi » says so when no élu·e represents the address', async ({ page }) => {
+  test('« Autour de moi » says so when nobody matches the address', async ({ page }) => {
     await pickAddress(page, 48.8617, 2.3184) // Paris, nobody in the fixture
 
-    await expect(
-      page.getByText('Aucun·e élu·e de cette campagne ne vous représente.'),
-    ).toBeVisible()
+    await expect(page.getByText('Personne ne correspond à cette adresse.')).toBeVisible()
+  })
+
+  test('« Autour de moi » is hidden when no target has an area', async ({ page }) => {
+    await page.goto(
+      `http://localhost:3000/fr/${campaignFixture.orgSlug}/${campaignFixture.noAreaInterpellationSlug}`,
+    )
+
+    await expect(page.getByRole('button', { name: 'Plus sollicité·es' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Autour de moi' })).toHaveCount(0)
   })
 
   test('« Autour de moi » tells a failed address search from an empty one', async ({ page }) => {
@@ -215,11 +222,11 @@ test.describe('Frontend', () => {
     await expect(page.getByText('La recherche a échoué')).toBeVisible()
   })
 
-  test('« Autour de moi » asks for a street when only a town matches nobody', async ({ page }) => {
+  test('« Autour de moi » asks for a street when only a town is picked', async ({ page }) => {
     await pickAddress(page, 48.8617, 2.3184, 'municipality')
 
-    await expect(page.getByText('Ajoute ta rue').first()).toBeVisible()
-    await expect(page.getByText('ne vous représente')).not.toBeVisible()
+    await expect(page.getByText('Ajoute ta rue pour un résultat plus précis')).toBeVisible()
+    await expect(page.getByText('Personne ne correspond à cette adresse.')).toBeVisible()
   })
 
   test('the sort buttons fit a narrow phone', async ({ page }) => {
@@ -286,9 +293,8 @@ test.describe('Frontend', () => {
     await expect(page.getByTestId('target-done')).toHaveCount(0)
     await expect(page.getByTestId('my-submission-count')).toHaveCount(0)
 
-    await page.goto(
-      `http://localhost:3000/api/citizens/magic-link/verify?token=${devToken}&lang=fr`,
-    )
+    await page.goto(`http://localhost:3000/fr/connexion/confirmer?token=${devToken}`)
+    await page.getByRole('button', { name: 'Confirmer' }).click()
 
     // Redirected back to the campaign, target two's counter now moved.
     await expect(page).toHaveURL(campaignURL)
@@ -382,9 +388,8 @@ test.describe('Frontend', () => {
     // Nothing is counted yet — the signature only lands when the link is clicked.
     await expect(page.getByText('Clique sur le lien envoyé à')).toBeVisible()
 
-    await page.goto(
-      `http://localhost:3000/api/citizens/magic-link/verify?token=${devToken}&lang=fr`,
-    )
+    await page.goto(`http://localhost:3000/fr/connexion/confirmer?token=${devToken}`)
+    await page.getByRole('button', { name: 'Confirmer' }).click()
 
     // Redirected back to the plain petition URL — no « just signed » flag,
     // the page derives the whole confirmation from the signature itself.

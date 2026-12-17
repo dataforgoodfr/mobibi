@@ -13,6 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { MAX_PSEUDO_LENGTH } from '@/lib/limits'
 import type { Locale } from '@/lib/locale'
 
 type Step = 'form' | 'sent'
@@ -20,8 +21,8 @@ type Step = 'form' | 'sent'
 /**
  * "Se connecter" — signup and login are the same flow, magic link only. Two
  * steps: capture the email, wait for the link. There is no in-page "I
- * clicked it" step — the emailed link is a real GET redirect
- * (`verifyMagicLinkRedirect` in `src/endpoints/magicLink.ts`) that lands the
+ * clicked it" step — the emailed link opens a « Confirmer » page
+ * (`[lang]/connexion/confirmer/page.tsx`) whose form POST lands the
  * citizen back on the site already signed in via a full navigation, so this
  * modal has nothing to do once the link is sent. No cross-tab sync either
  * (out of scope for V0): closing the modal and interacting again after
@@ -99,6 +100,7 @@ export function LoginModal({ lang }: { lang: Locale }) {
                   hint="Affiché publiquement"
                   type="text"
                   required
+                  maxLength={MAX_PSEUDO_LENGTH}
                   value={pseudo}
                   onChange={(event) => setPseudo(event.target.value)}
                   placeholder="Comment tu veux qu'on t'appelle ?"
