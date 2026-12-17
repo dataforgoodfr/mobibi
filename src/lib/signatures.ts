@@ -1,4 +1,4 @@
-import type { Payload, PayloadRequest } from 'payload'
+import { ValidationError, type Payload, type PayloadRequest } from 'payload'
 
 import { readAnswers, type Answer } from '@/lib/answers'
 import type { Citizen } from '@/payload-types'
@@ -84,8 +84,8 @@ export const readPendingSignature = (value: unknown): PendingSignature | null =>
  * (`lib/magicLink.ts`, for one who didn't). A plain Local API create: the
  * one-signature-per-citizen rule (`collections/PetitionSignatures.ts`) and the
  * counter bump (`hooks/counters.ts`) live on the collection, so both paths get
- * them for free — and a duplicate throws a `ValidationError` here, which each
- * caller handles in its own way.
+ * them for free — and a duplicate throws a `ValidationError` here, which both
+ * paths handle through `createSignatureOnce`.
  */
 export const createSignature = async (
   req: PayloadRequest,
@@ -102,6 +102,26 @@ export const createSignature = async (
     },
     req,
   })
+}
+
+/**
+ * `createSignature`, where having already signed is not an error: returns `false`.
+ * Asks the database rather than reading the error's `path`, which depends on
+ * Postgres' language when the unique index is what refused.
+ */
+export const createSignatureOnce = async (
+  req: PayloadRequest,
+  citizenId: number,
+  pending: PendingSignature,
+): Promise<boolean> => {
+  try {
+    await createSignature(req, citizenId, pending)
+    return true
+  } catch (error) {
+    if (!(error instanceof ValidationError)) throw error
+    if (!(await hasSigned(req.payload, pending.petitionId, citizenId))) throw error
+    return false
+  }
 }
 
 /** Powers the « Tu as signé ✓ » state on the petition page. */

@@ -2,13 +2,12 @@ import { createHash, randomBytes } from 'node:crypto'
 
 import { sql } from 'drizzle-orm'
 import type { PayloadRequest } from 'payload'
-import { ValidationError } from 'payload'
 
 import { campaignPath } from '@/lib/campaigns'
 import { createCitizenSession } from '@/lib/citizenSession'
 import { getDb } from '@/lib/db'
 import { isLocale, type Locale } from '@/lib/locale'
-import { createSignature, readPendingSignature } from '@/lib/signatures'
+import { createSignatureOnce, hasSigned, readPendingSignature } from '@/lib/signatures'
 import { createSubmission, readPendingSubmission } from '@/lib/submissions'
 import type { Citizen, MagicLink } from '@/payload-types'
 
@@ -174,24 +173,44 @@ const claimMagicLink = async (req: PayloadRequest, id: number | string): Promise
 }
 
 /**
- * The page a redeemed link lands on, for either campaign collection. Built
- * entirely from stored values — the campaign's own slugs and the `lang` from
- * the intent payload — never from the verify request, which is what keeps this
- * from being an open redirect. Falls back to the locale's home whenever the
- * campaign can't be resolved, so a broken row is a dull landing, not a 500.
+ * Runs the pending write only if the campaign still accepts it — the status was
+ * checked when the link was requested, up to 30 minutes ago — and returns the
+ * page to land on. That is built entirely from stored values (the campaign's own
+ * slugs and the `lang` from the intent payload), never from the verify request,
+ * which is what keeps this from being an open redirect.
+ *
+ * A missing or draft campaign has no public page, so those land on the home.
  */
-const campaignRedirect = async (
+const writeIfActive = async (
   req: PayloadRequest,
   collection: 'petitions' | 'interpellations',
   id: number,
   lang: Locale,
+  write: () => Promise<'gone' | void>,
+  alreadyDone?: () => Promise<boolean>,
 ): Promise<string> => {
-  const campaign = await req.payload.findByID({ collection, id, depth: 1, req }).catch(() => null)
+  // `disableErrors` turns only « not found » into `null`: any other failure must
+  // throw, not read as « closed ».
+  const campaign = await req.payload.findByID({
+    collection,
+    id,
+    depth: 1,
+    disableErrors: true,
+    req,
+  })
 
   const organization = campaign?.organization
-  if (!campaign || typeof organization !== 'object') return `/${lang}`
+  const path =
+    campaign && campaign.status !== 'draft' && typeof organization === 'object'
+      ? campaignPath(lang, organization.slug, campaign.slug)
+      : `/${lang}`
 
-  return campaignPath(lang, organization.slug, campaign.slug)
+  if (campaign?.status !== 'active') {
+    return (await alreadyDone?.()) ? path : `${path}?magicLink=closed`
+  }
+
+  const flag = await write()
+  return flag ? `${path}?magicLink=${flag}` : path
 }
 
 /**
@@ -199,10 +218,6 @@ const campaignRedirect = async (
  * should land. Called from `consumeMagicLink` only, on the far side of the
  * atomic claim — so a link that loses the single-use race performs no write,
  * and one click can never count twice.
- *
- * Every arm ends in `campaignRedirect` above, which is what keeps the
- * destination out of request-controlled input — the same reasoning as the
- * comment on `createMagicLink` about `lang`.
  */
 const performIntent = async (
   req: PayloadRequest,
@@ -214,26 +229,26 @@ const performIntent = async (
 
   // No « you just signed / just interpellated » flag on any of these URLs: a
   // campaign page is a pure function of what is stored, so a redemption, a
-  // reload and a direct write all render the same thing.
+  // reload and a direct write all render the same thing. Only a write that did
+  // not happen is flagged (`writeIfActive`).
   switch (intent.type) {
     case 'petition-signature': {
       const pending = readPendingSignature(intent.payload)
       if (!pending) return home
 
-      try {
-        await createSignature(req, citizen.id, pending)
-      } catch (error) {
-        // ONLY the one-signature-per-citizen rule is swallowed: the citizen
-        // signed from another device between requesting this link and clicking
-        // it, the link is already burnt, and the destination page resolves the
-        // signed state itself. Anything else — the database being down, a hook
-        // throwing — must propagate: the link is burnt either way, and
-        // redirecting to a « merci » page for a signature that was never
-        // written is worse than the link reporting itself as broken.
-        if (!(error instanceof ValidationError)) throw error
-      }
-
-      return campaignRedirect(req, 'petitions', pending.petitionId, lang)
+      // Already signed (from another device, since this link was requested) is
+      // fine: the page shows the signed state itself. Any other failure must
+      // propagate rather than land on a « merci » page with nothing written.
+      return writeIfActive(
+        req,
+        'petitions',
+        pending.petitionId,
+        lang,
+        async () => {
+          await createSignatureOnce(req, citizen.id, pending)
+        },
+        () => hasSigned(req.payload, pending.petitionId, citizen.id),
+      )
     }
 
     case 'interpellation-submission': {
@@ -243,9 +258,19 @@ const performIntent = async (
       // Nothing swallowed here, unlike the signature arm above: repeat
       // submissions for the same (citizen, target, channel) are legal, so
       // there is no duplicate rule to forgive — any error is a real one.
-      await createSubmission(req, citizen.id, pending)
+      return writeIfActive(req, 'interpellations', pending.campaignId, lang, async () => {
+        // Deletable while the link is pending: only a submission blocks it.
+        const target = await req.payload.findByID({
+          collection: 'campaign-targets',
+          id: pending.targetId,
+          depth: 0,
+          disableErrors: true,
+          req,
+        })
+        if (!target) return 'gone'
 
-      return campaignRedirect(req, 'interpellations', pending.campaignId, lang)
+        await createSubmission(req, citizen.id, pending)
+      })
     }
 
     default:
@@ -253,16 +278,34 @@ const performIntent = async (
   }
 }
 
-/** The link a raw token points at, only if it is still redeemable. Writes nothing. */
-const findUsableLink = async (req: PayloadRequest, rawToken: string) => {
+/** The link a raw token points at, redeemable or not. Writes nothing. */
+const findLink = async (req: PayloadRequest, rawToken: string) => {
   const { docs } = await req.payload.find({
     collection: 'magic-links',
     where: { tokenHash: { equals: hashToken(rawToken) } },
     limit: 1,
     req,
   })
-  const link = docs[0]
+  return docs[0] as MagicLink | undefined
+}
+
+/** The same, only if it is still redeemable. */
+const findUsableLink = async (req: PayloadRequest, rawToken: string) => {
+  const link = await findLink(req, rawToken)
   return link && !link.usedAt && new Date(link.expiresAt) >= new Date() ? link : null
+}
+
+/**
+ * Where a link that cannot be redeemed lands. A used one is told apart: asking
+ * that citizen to start again would count a repeatable interpellation twice.
+ */
+export const deadLinkRedirect = async (
+  req: PayloadRequest,
+  rawToken: unknown,
+  lang: Locale,
+): Promise<string> => {
+  const link = typeof rawToken === 'string' && rawToken ? await findLink(req, rawToken) : undefined
+  return `/${lang}?magicLink=${link?.usedAt ? 'used' : 'expired'}`
 }
 
 /** `jeanne@exemple.org` → `j•••@exemple.org` : enough to recognise one's own address. */

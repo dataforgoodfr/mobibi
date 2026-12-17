@@ -6,6 +6,13 @@ import {
   seedCampaignFixture,
 } from '../helpers/seedCampaign'
 
+const openAroundMe = async (page: Page) => {
+  await page.goto(
+    `http://localhost:3000/fr/${campaignFixture.orgSlug}/${campaignFixture.interpellationSlug}`,
+  )
+  await page.getByRole('button', { name: 'Autour de moi' }).click()
+}
+
 /** Picks an address in « Autour de moi »: the geocoder is faked, our own area lookup is not. */
 const pickAddress = async (page: Page, lat: number, lon: number, type = 'street') => {
   await page.route('https://data.geopf.fr/**', (route) =>
@@ -20,10 +27,7 @@ const pickAddress = async (page: Page, lat: number, lon: number, type = 'street'
       },
     }),
   )
-  await page.goto(
-    `http://localhost:3000/fr/${campaignFixture.orgSlug}/${campaignFixture.interpellationSlug}`,
-  )
-  await page.getByRole('button', { name: 'Autour de moi' }).click()
+  await openAroundMe(page)
   await page.getByLabel('Entrez votre adresse').fill('rue de test')
   await page.getByRole('button', { name: 'Adresse test' }).click()
 }
@@ -58,6 +62,64 @@ test.describe('Frontend', () => {
     await expect(
       page.getByRole('heading', { name: campaignFixture.interpellationTitle }),
     ).not.toBeVisible()
+  })
+
+  for (const [flag, message] of [
+    ['expired', "Ce lien n'est plus valide"],
+    ['used', 'Ce lien a déjà été utilisé'],
+    ['closed', "Cette campagne n'est pas ouverte"],
+    ['gone', 'La personne à interpeller ne fait plus partie'],
+  ]) {
+    test(`shows the ?magicLink=${flag} message once`, async ({ page }) => {
+      await page.goto(`http://localhost:3000/fr?magicLink=${flag}`)
+
+      await expect(page.getByText(message)).toBeVisible()
+      // Stripped from the URL, so a reload or a shared link says nothing.
+      await expect(page).toHaveURL('http://localhost:3000/fr')
+      await expect(page.getByText(message)).toBeVisible()
+
+      await page.getByRole('button', { name: 'Fermer' }).click()
+      await expect(page.getByText(message)).not.toBeVisible()
+
+      await page.reload()
+      await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
+      await expect(page.getByText(message)).not.toBeVisible()
+    })
+  }
+
+  test('does not carry the magic-link message to another page', async ({ page }) => {
+    await page.goto('http://localhost:3000/fr?magicLink=closed')
+    const message = page.getByText("Cette campagne n'est pas ouverte")
+    await expect(message).toBeVisible()
+    await expect(page).toHaveURL('http://localhost:3000/fr')
+
+    // Client-side navigation: a full load would drop the message whatever the code does.
+    await page.locator(`a[href$="${campaignFixture.interpellationSlug}"]`).first().click()
+    await expect(page.getByRole('button', { name: 'Autour de moi' })).toBeVisible()
+    await expect(message).not.toBeVisible()
+
+    await page.goBack()
+    await expect(page).toHaveURL('http://localhost:3000/fr')
+    await expect(message).not.toBeVisible()
+  })
+
+  test('ignores a magic-link flag it does not know', async ({ page }) => {
+    await page.goto('http://localhost:3000/fr?magicLink=__proto__')
+
+    await expect(page).toHaveURL('http://localhost:3000/fr')
+    await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
+  })
+
+  test('does not report a failure for text the geocoder cannot parse', async ({ page }) => {
+    await page.route('https://data.geopf.fr/**', (route) => route.fulfill({ status: 400 }))
+    await openAroundMe(page)
+    const answered = page.waitForResponse('https://data.geopf.fr/**')
+    await page.getByLabel('Entrez votre adresse').fill('-rue de la république')
+    await answered
+
+    // Time for the failure to render, were there one.
+    await page.waitForTimeout(500)
+    await expect(page.getByText('La recherche d’adresse est indisponible')).not.toBeVisible()
   })
 
   test('an unknown locale 404s', async ({ page }) => {

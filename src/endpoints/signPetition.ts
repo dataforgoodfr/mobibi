@@ -1,10 +1,10 @@
 import type { Endpoint, PayloadRequest } from 'payload'
-import { APIError, ValidationError } from 'payload'
+import { APIError } from 'payload'
 
 import { issueMagicLink, readJsonBody, readLang } from '@/endpoints/magicLink'
 import { snapshotAnswers } from '@/lib/answers'
 import { ANSWER_TOO_LONG_ERROR, MAX_CITY_LENGTH } from '@/lib/limits'
-import { createSignature, type PendingSignature } from '@/lib/signatures'
+import { createSignatureOnce, type PendingSignature } from '@/lib/signatures'
 
 /**
  * « Je signe la pétition ». Two outcomes, one endpoint:
@@ -68,16 +68,8 @@ export const signPetition: Endpoint = {
     // required), so nothing about the identity is submitted here — only the
     // signature itself.
     if (req.user?.collection === 'citizens') {
-      try {
-        await createSignature(req, req.user.id, pending)
-      } catch (error) {
-        // The one-signature-per-citizen rule: the hook, or the unique index on a
-        // race. Not an error the citizen did anything wrong with — the UI just
-        // says they already signed.
-        if (error instanceof ValidationError) return Response.json({ status: 'already-signed' })
-        throw error
-      }
-      return Response.json({ status: 'signed' })
+      const signed = await createSignatureOnce(req, req.user.id, pending)
+      return Response.json({ status: signed ? 'signed' : 'already-signed' })
     }
 
     return issueMagicLink(req, {
