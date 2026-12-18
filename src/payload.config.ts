@@ -17,6 +17,7 @@ import { PetitionSignatures } from './collections/PetitionSignatures'
 import { Citizens } from './collections/Citizens'
 import { MagicLinks } from './collections/MagicLinks'
 import { emailAdapter } from './lib/email'
+import { ensureBucket, storagePlugin } from './lib/storage'
 import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
@@ -73,5 +74,6 @@ export default buildConfig({
     prodMigrations: migrations,
   }),
   sharp,
-  plugins: [],
+  plugins: [storagePlugin()],
+  onInit: ensureBucket,
 })
