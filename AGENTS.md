@@ -70,6 +70,7 @@ Collections in `src/collections/`. Field and collection names are English; conte
 - **Every channel type must be actionable end to end** : `CHANNEL_TYPES` (`src/fields/channels.ts`) and the `deepLink()` switch in `interpeller-modal.tsx` are one decision in two files — adding a type without its link would let an admin configure a channel the public flow can only show as inert text. That is why there is no catch-all `other`.
 - **Nothing host-specific in the repo** : mobici is meant to be installed by others, so whatever depends on the host is an environment variable, and a deployment's own configuration lives with that deployment.
 - **Uploads go to S3 when `S3_BUCKET` is set, to `media/` otherwise** (`src/lib/storage.ts`) : the plugin gets neither `prefix` nor `alwaysInsertFields`, so it adds no field and the schema is the same either way — migrations are generated with it off. After a Payload upgrade, `S3_BUCKET=x pnpm payload migrate:create --skip-empty check` must create nothing.
+- **The image must run on a read-only root filesystem** : only `/tmp` and `.next/cache` are writable, so a feature that writes to disk at runtime (ISR, local uploads) needs a cache handler or S3 instead. Check with `docker run --read-only --tmpfs /tmp --tmpfs /app/.next/cache …`.
 
 ## Auth
 
