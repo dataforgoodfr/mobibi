@@ -68,6 +68,7 @@ Collections in `src/collections/`. Field and collection names are English; conte
 - **The accent carries the campaign type** : violet for interpellations and the rest of the UI, orange inside `data-type="petition"` (`styles.css`). Use `accent` in anything tied to a campaign, never `violet` or `orange`, or it ignores the organization's colour. A modal is portaled to the body, so it needs its own `data-type`.
 - **An organization customises one colour, `organizations.color`** : its pages set `--org-accent` (`[organization]/layout.tsx`), which replaces the accent. Colours too light to read are refused (`src/lib/organizationColor.ts`) rather than corrected.
 - **Every channel type must be actionable end to end** : `CHANNEL_TYPES` (`src/fields/channels.ts`) and the `deepLink()` switch in `interpeller-modal.tsx` are one decision in two files — adding a type without its link would let an admin configure a channel the public flow can only show as inert text. That is why there is no catch-all `other`.
+- **Nothing host-specific in the repo** : mobici is meant to be installed by others, so whatever depends on the host is an environment variable, and a deployment's own configuration lives with that deployment.
 - **Uploads go to S3 when `S3_BUCKET` is set, to `media/` otherwise** (`src/lib/storage.ts`) : the plugin gets neither `prefix` nor `alwaysInsertFields`, so it adds no field and the schema is the same either way — migrations are generated with it off. After a Payload upgrade, `S3_BUCKET=x pnpm payload migrate:create --skip-empty check` must create nothing.
 
 ## Auth
@@ -105,6 +106,7 @@ Collections in `src/collections/`. Field and collection names are English; conte
 
 - **`pnpm install && pnpm dev`** : install dependencies and start the dev server. Needs `.env` (copy `.env.example`), and `data/out/circos.geojson` for « Autour de moi » and its tests: `cd data && uv run build_circos.py` (needs `uv`).
 - **`pnpm seed`** : loads the design handoff's mock data. Idempotent (upserts by natural key, never deletes), but it regenerates array row ids — avoid re-running it on a database that has real submissions.
+- **`PAYLOAD_SECRET=… docker compose up`** : the production image and its database, on port 3000. Secrets come from the environment, other settings are written in `compose.yaml`.
 - **`pnpm generate:types`** : regenerate `src/payload-types.ts` after any schema change.
 - **`pnpm payload migrate:create <name>`** : after any schema change, and commit the result. Dev pushes the schema without it, so a missing migration only shows in CI.
 - **`pnpm format`** : Prettier over the whole repo. Run it before committing.
